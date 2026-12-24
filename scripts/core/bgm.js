@@ -32,7 +32,7 @@ export class BGM extends Task
 			return
 
 		// Start playing menu music.
-		this.setMode("menu")
+		this.setMode("menu", false)
 
 		// Start task.
 		this.start()
@@ -131,15 +131,16 @@ export class BGM extends Task
 			this.fadeTo(this.getMusicInSet("bgm"), false)
 		else
 		{
-			if (this.currentlyPlaying.playing) this.currentlyPlaying.stop()
+			if (this.currentlyPlaying && this.currentlyPlaying.playing) this.currentlyPlaying.stop()
 			this.currentlyPlaying = this.getMusicInSet("bgm")
-			this.currentlyPlaying.play(audioHandler.bgmMixer)
+			if (this.currentlyPlaying)
+				this.currentlyPlaying.play(audioHandler.bgmMixer)
 		}
 	}
 
 	on_update()
 	{
-		if (!this.currentlyPlaying.playing)
+		if (!this.currentlyPlaying || !this.currentlyPlaying.playing)
 			this.playModeBGM(false)
 	}
 

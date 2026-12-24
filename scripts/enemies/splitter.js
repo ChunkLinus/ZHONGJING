@@ -8,6 +8,7 @@ export class Splitter extends Enemy
 	static getName() { return localize("enemy_splitter_title") }
 	static getDesc() { return localize("enemy_splitter_desc") }
 	static isSpecial() { return true }
+	static getSpawnCount() { return 4 }
 
 	constructor()
 	{
@@ -23,6 +24,10 @@ export class Splitter extends Enemy
 
 	reset(threat)
 	{
+		this.minSpeed = scalePix(.4)
+		this.maxSpeed = scalePix(.85)
+		this.apex = {x: scalePix(15), y: 0}
+
 		// Superclass reset.
 		super.reset(threat)
 		if (!this.active) return
@@ -34,6 +39,7 @@ export class Splitter extends Enemy
 		{
 			spawner.removeThreat(this)
 			this.active = false
+			this.running = false
 			this.cease()
 			return
 		}
@@ -66,8 +72,12 @@ export class Splitter extends Enemy
 	// Remove Splitter from splitters collection.
 	cease(clearWord = true)
 	{
-		splitters[splitters.indexOf(this)] = splitters[splitters.length - 1]
-		splitters.pop()
+		const index = splitters.indexOf(this)
+		if (index >= 0)
+		{
+			splitters[index] = splitters[splitters.length - 1]
+			splitters.pop()
+		}
 		super.cease(clearWord)
 	}
 
@@ -85,8 +95,8 @@ export class Splitter extends Enemy
 		this.rotation += .02
 
 		// Move
-		let anyShardWithBlight = this.children.some(child => child.statusEffects.some(se => se[0] == "chemicalStatus"))
-		let velocity = Vector.mult(this.velocity, anyShardWithBlight ? .5 : 1)
+		let slowed = this.isSlowed() || this.children.some(child => child.isSlowed())
+		let velocity = Vector.mult(this.velocity, slowed ? .5 : 1)
 		this.position = Vector.add(this.position, velocity)
 
 		// Update children.
@@ -120,6 +130,7 @@ export class Splitter extends Enemy
 
 export class Splitter2 extends Splitter
 {
+	static getSpawnCount() { return 5 }
 	constructor()
 	{
 		super()
@@ -131,6 +142,7 @@ export class Splitter2 extends Splitter
 
 export class Splitter3 extends Splitter
 {
+	static getSpawnCount() { return 6 }
 	constructor()
 	{
 		super()
@@ -181,12 +193,13 @@ class SplitterShard extends Enemy
 			[destination.x, destination.y, targetRotation],
 			async t => {
 				while (isPaused()) await Sphere.sleep(1)
+				if (!this.running || !this.active) return
 				Matter.Body.setPosition(this.body, {x: t[0], y: t[1]})
 				this.rotation = t[2]
 			},
 			30
 		).then(() => {
-			if (this.active && !this.parent)
+			if (this.running && this.active && !this.parent)
 			{
 				this.refreshWord()
 				this.released = true
@@ -201,7 +214,7 @@ class SplitterShard extends Enemy
 		// Move
 		if (this.released)
 		{
-			let velocity = Vector.mult(this.velocity, this.statusEffects.some(se => se[0] == "chemicalStatus") ? .5 : 1)
+			let velocity = Vector.mult(this.velocity, this.isSlowed() ? .5 : 1)
 			let newPosition = Vector.add(this.body.position, velocity)
 			Matter.Body.setPosition(this.body, newPosition)
 		}
@@ -213,7 +226,6 @@ class SplitterShard extends Enemy
 			// Grab the first and ignore the rest
 			const collision = collisions[0]
 			let otherId = String(collision.bodyA.id == this.body.id ? collision.bodyB.id : collision.bodyA.id)
-			this.recordBreach()
 			friendlies[otherId].getHit(this.damage)
 			factory.spawn(Impact, this.body.position.x, this.body.position.y);
 			[...allWeapons, currentTurret].forEach(weap => weap.onEnemyDestroyed(this, null, false))

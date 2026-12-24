@@ -1,3 +1,3 @@
 (function() {
-	global.versionString = "2026.2.27.942-BETA"
+	global.versionString = "1.0.0"
 })()

@@ -81,6 +81,9 @@ export class Turret extends Weapon
 
 	getHit(damage, penetrateShield = false)
 	{
+		if (!isOozaru && immortal)
+			return
+
 		// If shields available, take it on shields.
 		if (shields > 0 && !penetrateShield)
 		{

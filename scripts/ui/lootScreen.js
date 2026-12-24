@@ -86,9 +86,6 @@ export class LootScreen extends Node
 		if (!bossLoot && !boss) bgm.fadeTo(bgm.getMusicInSet('lootScreen'))
 		let animPromises = []
 
-		// Update Steam Stats.
-		if (steamEnabled) steamStats.lootCollected++
-
 		// Seer.
 		if ("item_seer" in serializedLoot && reroll == 0) reroll++
 

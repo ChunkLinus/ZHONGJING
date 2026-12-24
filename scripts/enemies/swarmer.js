@@ -26,6 +26,9 @@ export class Swarmer extends Enemy
 
 	reset(threat)
 	{
+		this.minSpeed = scalePix(.25)
+		this.maxSpeed = scalePix(.5)
+
 		// Call superclass reset.
 		super.reset(threat)
 		if (!this.active) return
@@ -61,8 +64,10 @@ export class Swarmer extends Enemy
 		// Movement.
 		if (!this.atDestination)
 		{
-			if (distanceBetween(this.body.position, this.destination) > this.currentSpeed)
-				Matter.Body.setPosition(this.body, Vector.add(this.body.position, this.velocity))
+			const speed = this.currentSpeed * (this.isSlowed() ? .5 : 1)
+			const velocity = Vector.mult(this.velocity, this.isSlowed() ? .5 : 1)
+			if (distanceBetween(this.body.position, this.destination) > speed)
+				Matter.Body.setPosition(this.body, Vector.add(this.body.position, velocity))
 			else
 			{
 				this.atDestination = true
@@ -79,6 +84,7 @@ export class Swarmer extends Enemy
 			let jar = [...this.children]
 			for (let i = 0; i < Random.discrete(2, 3); i++)
 			{
+				if (!spawner.canSpawn() || jar.length === 0) break
 				let chosen = Random.sample(jar)
 				chosen.spawnActive()
 				jar = jar.filter(v => v != chosen)

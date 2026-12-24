@@ -2,7 +2,6 @@ import { Random, Matter } from 'sphere-runtime'
 import { FastTween } from '../core/fastTween.js'
 import { Enemy } from './enemy.js'
 import { calcRandomInboundsDistance } from './enemyMovement.js'
-import { Scalers } from '../data/difficultyScalers.js'
 import { Impact } from '../effects/impact.js'
 
 export class Shooter extends Enemy
@@ -32,6 +31,9 @@ export class Shooter extends Enemy
 
 	reset(threat)
 	{
+		this.minSpeed = scalePix(.75)
+		this.maxSpeed = scalePix(1.25)
+
 		// Call superclass reset.
 		super.reset(threat)
 		if (!this.active) return
@@ -50,7 +52,7 @@ export class Shooter extends Enemy
 
 		// Cooldown
 		this.cooldown = 600
-		this.currentCooldown = Random.discrete(50, 150) * Scalers.shooterInitialCooldown
+		this.currentCooldown = Random.discrete(50, 150)
 
 		// If coming from above
 		const aboveAngle = global.horizontalAngleToCorner - 2
@@ -85,6 +87,7 @@ export class Shooter extends Enemy
 			// Shooting.
 			if (this.currentCooldown <= 0)
 			{
+				if (!spawner.canSpawn()) return
 				let vectorTowardsCenter = Vector.sub(screenCenter, this.body.position)
 				let percOfVectorToCenter = scalePix(this.projSpawnDistance) / Vector.magnitude(vectorTowardsCenter)
 				let spawnPosition = Vector.add(Vector.mult(vectorTowardsCenter, percOfVectorToCenter), this.body.position)
@@ -122,9 +125,10 @@ export class Shooter2 extends Shooter
 		this.projSpawnDistance = 70
 	}
 
-	reset()
+	reset(threat)
 	{
-		super.reset()
+		super.reset(threat)
+		if (!this.active) return
 		this.setHealth(600)
 	}
 
@@ -151,9 +155,10 @@ export class Shooter3 extends Shooter
 		this.projSpawnDistance = 80
 	}
 
-	reset()
+	reset(threat)
 	{
-		super.reset()
+		super.reset(threat)
+		if (!this.active) return
 		this.setHealth(1200)
 	}
 
@@ -186,9 +191,10 @@ export class Shooter4 extends Shooter
 		this.projSpawnDistance = 85
 	}
 
-	reset()
+	reset(threat)
 	{
-		super.reset()
+		super.reset(threat)
+		if (!this.active) return
 		this.setHealth(2400)
 	}
 
@@ -229,9 +235,10 @@ export class Shooter5 extends Shooter
 		this.projSpawnDistance = 85
 	}
 
-	reset()
+	reset(threat)
 	{
-		super.reset()
+		super.reset(threat)
+		if (!this.active) return
 		this.setHealth(7200)
 	}
 
@@ -280,6 +287,10 @@ export class ShooterCube extends Enemy
 	reset(pos, parent)
 	{
 		this.cyphered = false
+		this.clozeLayout = null
+		this.clozeBox = null
+		this.numMatchingLetters = 0
+		this.numMatchingQuicktimeSymbols = 0
 		this.refreshWord()
 		this.active = true
 		this.threat = 0
@@ -310,7 +321,7 @@ export class ShooterCube extends Enemy
 				.then(() => particle.active = false)
 		}
 		Sphere.sleep(4).then(() => {
-			if (this.currentCharge > 0)
+			if (this.running && this.active && this.currentCharge > 0)
 				this.spawnParticles()
 		})
 	}
@@ -332,7 +343,6 @@ export class ShooterCube extends Enemy
 				// Grab the first and ignore the rest
 				const collision = collisions[0]
 				let otherId = String(collision.bodyA.id == this.body.id ? collision.bodyB.id : collision.bodyA.id)
-				this.recordBreach()
 				friendlies[otherId].getHit(this.damage)
 				factory.spawn(Impact, this.body.position.x, this.body.position.y);
 				[...allWeapons, currentTurret].forEach(weap => weap.onEnemyDestroyed(this, null, false))
@@ -341,7 +351,17 @@ export class ShooterCube extends Enemy
 		}
 		else if (this.currentCharge == 0)
 		{
-			this.parent.children.pop()
+			const isBossProjectile = this.parent && this.parent.constructor.name === "CerberusHead"
+			if (!isBossProjectile && !spawner.canSpawn())
+			{
+				this.currentCharge = 15
+				return
+			}
+			if (this.parent && this.parent.children)
+			{
+				const idx = this.parent.children.indexOf(this)
+				if (idx >= 0) this.parent.children.splice(idx, 1)
+			}
 			Matter.World.add(physics.world, this.body)
 			addHostile(this)
 			this.currentCharge--

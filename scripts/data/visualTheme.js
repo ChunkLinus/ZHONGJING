@@ -1,14 +1,12 @@
 export const VisualThemes = function()
 {
 	let themes = {}
-	let steamDeck = steamEnabled && ISteamUtils.IsSteamRunningOnSteamDeck()
 
 	// Light mode.
 	let midGrayValue = .45 - (contrast * .3)
 	let darkGrayValue = .3 - (contrast * .3)
 	let darkestGrayValue = .25 - (contrast * .25)
 	let asianFontName = Surface.Screen.height < 900 ? 'SourceHanSans-Medium.otf' : 'SourceHanSans-Normal.otf'
-	let japaneseFontName = Surface.Screen.height < 900 ? 'SourceHanSansJ-Medium.otf' : 'SourceHanSansJ-Normal.otf'
 
 	/*	Below is how you define a new theme. Add another
 		line on the same indent level as this one with
@@ -134,7 +132,7 @@ export const VisualThemes = function()
 
 		typingFont: { font: 'Montserrat-Regular.ttf', size: 30, webglScale: 0.845 },
 		typingFontMedium: { font: 'Montserrat-Regular.ttf', size: 27, webglScale: 0.845 },
-		typingFontSmall: { font: 'Montserrat-SemiBold.ttf', size: steamDeck ? 27 : 20, webglScale: 0.845 },
+		typingFontSmall: { font: 'Montserrat-SemiBold.ttf', size: 20, webglScale: 0.845 },
 		typingFontLarge: { font: 'Montserrat-Regular.ttf', size: 35, webglScale: 0.845 },
 
 		/*	Font used for titles and headers. Please note that this
@@ -154,23 +152,10 @@ export const VisualThemes = function()
 		regularEastAsianExtraSmall: { font: 'SourceHanSans-Bold.otf', size: 20, webglScale: 0.71, webglHeightScale: .95 },
 		regularEastAsianLarge: { font: asianFontName, size: 40, webglScale: 0.71, webglHeightScale: .95 },
 
-		/*	Regular Japanese font used for description and names. */
-
-		regularJapanese: { font: japaneseFontName, size: 35, webglScale: 0.71, webglHeightScale: .95 },
-		regularJapaneseMedium: { font: japaneseFontName, size: 30, webglScale: 0.71, webglHeightScale: .95 },
-		regularJapaneseSmall: { font: 'SourceHanSansJ-Bold.otf', size: 25, webglScale: 0.71, webglHeightScale: .95 },
-		regularJapaneseLarge: { font: japaneseFontName, size: 40, webglScale: 0.71, webglHeightScale: .95 },
-
-		/*	East-Asian font for titles and headers. Used for Japanese,
-			Korean, Simplified and Traditional Chinese. */
+		/*	East-Asian font for titles and headers. */
 
 		titleEastAsian: { font: 'SourceHanSans-Bold.otf', size: 60, webglScale: 0.71, webglHeightScale: .95 },
 		titleEastAsianSmall: { font: 'SourceHanSans-Bold.otf', size: 40, webglScale: 0.71, webglHeightScale: .95 },
-
-		/*	Japanese font for titles and headers. */
-
-		titleJapanese: { font: 'SourceHanSansJ-Bold.otf', size: 60, webglScale: 0.71, webglHeightScale: .95 },
-		titleJapaneseSmall: { font: 'SourceHanSansJ-Bold.otf', size: 40, webglScale: 0.71, webglHeightScale: .95 },
 
 		/*	Cyrillic font for titles and headers. Used for
 			Ukrainian, Russian and Bulgarian. */

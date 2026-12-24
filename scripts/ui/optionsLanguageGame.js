@@ -6,12 +6,16 @@ export class OptionsLanguageGame extends OptionsLanguage
 	constructor(navigationMenu)
 	{
 		super(true, navigationMenu)
-		this.name.setText("选择背诵题库")
+		this.name.setText("选择章节")
+		if (typeof regularEastAsian !== 'undefined')
+		{
+			this.name.setFont(regularEastAsian)
+		}
 	}
 
 	refresh()
 	{
-		// 【伤寒论核心：选项面板名称重定向】
+		// 选项面板章节名称显示
 		let customMod = global.availableModules ? global.availableModules.find(m => m.lang === currentGameLanguage) : null;
 		
 		if (customMod)

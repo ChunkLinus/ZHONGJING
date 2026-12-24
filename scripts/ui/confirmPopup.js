@@ -72,13 +72,13 @@ export class ConfirmPopUp extends Node
 					inPopUp = false
 					if (usingController || keyboardArrows)
 					{
-						currentFocus.focusEnd()
+						if (currentFocus) currentFocus.focusEnd()
 						if (this.lastFocus)
 						{
 							this.lastFocus.takeFocus()
 							this.lastFocus = null
 						}
-						else ui.main_menu.left.main_menu_buttons[4].takeFocus()
+						else if (currentScreen == menu) ui.main_menu.left.main_menu_buttons[4].takeFocus()
 					}
 					if (!ui.main_menu.turrets.hidden)
 						ui.disableAllTurretButtons(false)
@@ -120,6 +120,7 @@ class ConfirmPanel extends Node
 			.setColor(midGray)
 			.setText("Message here.")
 			.setWidth("80%")
+			.setEastAsian(isUIEastAsian)
 			.setTextAlign(textAlign.center)
 			.setChildOf(this.messageGroup)
 		

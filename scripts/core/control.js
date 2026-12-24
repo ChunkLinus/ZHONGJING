@@ -100,7 +100,6 @@ export class Control extends Task
 		this.blitzTimeKeeper = Array(2)
 
 		// Setup some private vars.
-		this.currentController = null	// For SteamInput.
 		this.currentButton = null
 		this.anyButtonPressed = true
 		this.lastButton = null
@@ -114,19 +113,6 @@ export class Control extends Task
 		// Setup some globals.
 		global.Keylog = "************"
 		global.Joylog = Array(6).fill(null)
-
-		// If using Steam.
-		if (steamEnabled)
-		{
-			// Init Steam Input API.
-			ISteamInput.Init(true)
-
-			// Grab handles for future use. Handles are steam handles (64 bit in as string)
-			this.inGameControls = "1"
-			this.menuControls = "2"
-			this.inGameActions = {}
-			actionNames.forEach((action, i) => this.inGameActions[action] = (i + 1).toString())
-		}
 
 		// Start and take focus.
 		this.start()
@@ -198,56 +184,8 @@ export class Control extends Task
 				// In-game controls.
 				case game:
 
-					// If Steam build, use Steam Input.
-					if (steamEnabled)
-					{
-						ISteamInput.RunFrame(true)
-						let r = ISteamInput.GetConnectedControllers()
-						if (r.result > 0)
-						{
-							this.currentController = r.handlesOut[0]
-							ISteamInput.ActivateActionSet(this.currentController, this.inGameControls)
-							for (const [actionName, handle] of Object.entries(this.inGameActions))
-							{
-								let actionData = ISteamInput.GetDigitalActionData(this.currentController, handle)
-								let action = actionNames.indexOf(actionName)
-								if (this.currentButton == action)
-								{
-									if (!actionData.bState)
-										this.currentButton = null
-								}
-								else
-								{
-									if (actionData.bState)
-									{
-										if (inUpgradeMenu && action == button_top)
-											this.triggerWeaponDetailTab()
-
-										if (action == stick_down_right)
-											this.levelUpButtonPressed()
-
-										else if (this.gameRunning())
-											this.addCharacter(action)
-
-										else this.navigateWeaponDetailTab(action)
-
-										this.currentButton = action
-										break
-									}
-								}
-							}
-						}
-
-						// Pause game if controller disconnected. 
-						else if (usingController)
-						{
-							usingController = false
-							if (ui.pauseMenu.hidden) ui.pauseMenu.startIntro()
-						}
-					}
-
-					// Else, use Allegro joystick.
-					else
+					// Use Allegro joystick.
+					if (true)
 					{
 						let joystick = Joystick.getDevices()[0]
 						if (joystick)
@@ -365,6 +303,7 @@ export class Control extends Task
 					else
 					{
 						let kb = Keyboard.Default
+						if (Mouse.Default.isPressed(MouseKey.Left)) this.anyButtonPressed = true
 
 						// Key presses.
 						let lastKey = null
@@ -388,6 +327,16 @@ export class Control extends Task
 										keyboardArrows = true
 										ui.updateButtonLabels()
 									}
+									if (!ui.confirmPopUp.hidden && !ui.confirmPopUp.animating)
+									{
+										if (currentFocus !== ui.confirmPopUp.panel.confirmButton && currentFocus !== ui.confirmPopUp.panel.cancelButton)
+											ui.confirmPopUp.panel.confirmButton.takeFocus()
+										else if (lastKey == Key.Left)
+											currentFocus.selectLeft()
+										else if (lastKey == Key.Right)
+											currentFocus.selectRight()
+										break
+									}
 									ui.weaponDetail.keyboardArrows(lastKey)
 									ui.pauseMenu.keyboardArrows(lastKey)
 									ui.summaryScreen.keyboardArrows(lastKey)
@@ -402,6 +351,14 @@ export class Control extends Task
 									break
 								
 								case Key.Enter:
+									if (!ui.confirmPopUp.hidden && !ui.confirmPopUp.animating)
+									{
+										if (currentFocus === ui.confirmPopUp.panel.confirmButton || currentFocus === ui.confirmPopUp.panel.cancelButton)
+											currentFocus.activate()
+										else
+											ui.confirmPopUp.panel.confirmButton.activate()
+										break
+									}
 									if (spacesAndPunctuation || isGameTraditionalChinese)
 										this.levelUpButtonPressed()
 									ui.summaryScreen.keyboardEnter()
@@ -409,8 +366,12 @@ export class Control extends Task
 									break
 								
 								case Key.Escape:
-									if (!ui.weaponDetail.hidden)
+									if (!ui.confirmPopUp.hidden && !ui.confirmPopUp.animating)
+										ui.confirmPopUp.panel.cancelButton.activate()
+									else if (!ui.weaponDetail.hidden)
 										ui.weaponDetail.startExtro()
+									else if (!ui.pauseMenu.volumePanel.hidden && !ui.pauseMenu.volumePanel.animating)
+										ui.pauseMenu.volumePanel.startExtro()
 									else if (ui.summaryScreen.hidden && ui.pauseMenu.volumePanel.hidden)
 										ui.pauseMenu.hidden ? ui.pauseMenu.startIntro() : ui.pauseMenu.startExtro()
 									break
@@ -435,30 +396,8 @@ export class Control extends Task
 				// Menu controls.
 				case menu:
 
-					// If Steam build, use Steam Input.
-					if (steamEnabled)
-					{
-						ISteamInput.RunFrame(true)
-						let r = ISteamInput.GetConnectedControllers()
-						if (r.result > 0)
-						{
-							this.currentController = r.handlesOut[0]
-							ISteamInput.ActivateActionSet(this.currentController, this.inGameControls)
-							for (const [actionName, handle] of Object.entries(this.inGameActions))
-							{
-								let actionData = ISteamInput.GetDigitalActionData(this.currentController, handle)
-								if (actionData.bState)
-								{
-									this.currentButton = actionName
-									usingController = true
-									break
-								}
-							}
-						}
-					}
-
-					// Else, use Allegro joystick.
-					else
+					// Use Allegro joystick.
+					if (true)
 					{
 						let joystick = Joystick.getDevices()[0]
 						if (joystick)
@@ -722,17 +661,23 @@ export class Control extends Task
 
 	simulateType(wpm)
 	{
+		if (wpmSimulator <= 0 || currentScreen != game || isPaused() || inUpgradeMenu)
+		{
+			this.simulateTypeString = ""
+			this.naturalTypingDelay = false
+			return
+		}
 		if (this.simulateTypeString.length > 0)
 		{
 			this.addCharacter(this.simulateTypeString.charAt(0))
 			this.simulateTypeString = this.simulateTypeString.substring(1)
 			if (this.simulateTypeString.length > 0)
-				Sphere.sleep(720 / wpm)		// Convert to frames between characters.
+				Sphere.sleep(Math.max(1, Math.round(720 / wpm)))	// Convert to frames between characters.
 					.then(() => this.simulateType(wpm))
 			else
 			{
 				this.naturalTypingDelay = true
-				Sphere.sleep(65).then(() => this.naturalTypingDelay = false)
+				Sphere.sleep(25).then(() => this.naturalTypingDelay = false)
 			}
 		}
 	}
@@ -772,15 +717,21 @@ export class Control extends Task
 		}
 
 		// Auto key in name of nearest enemy if wpm simulator is on.
-		if (wpmSimulator > 0 && this.simulateTypeString.length == 0 && !isPaused() && !this.naturalTypingDelay)
+		if (wpmSimulator > 0 && currentScreen == game && !inUpgradeMenu && this.simulateTypeString.length == 0 && !isPaused() && !this.naturalTypingDelay)
 		{
 			// If evolution pending, pick evolution.
 			if (pendingEvolution.length > 0 && ui.evolutionComplete.hidden)
+			{
 				getExistingWeapon(pendingEvolution.pop()).triggerEvolution()
+				return
+			}
 
 			// If level up, level up.
 			if (levelUpCount > 0 && ui.upgradeScreen.hidden)
+			{
 				levelUp()
+				return
+			}
 
 			// Helper function to find first word variant.
 			let getFirstWordVariant = function(obj)
@@ -791,8 +742,30 @@ export class Control extends Task
 					return obj.wordVariants[0].word
 				else
 				{
-					print(`Can't find word variant for ${obj.word} on ${obj.constructor.name}.`)
+					console.log(`Can't find word variant for ${obj.word} on ${obj.constructor.name}.`)
 					return ""
+				}
+			}
+
+			// Handle Poet / Jormungandr special boss inputs when active.
+			if (boss && boss.constructor.name === "Poet" && boss.acceptInput && boss.variants && boss.variants[boss.currentWordIndex])
+			{
+				const token = boss.variants[boss.currentWordIndex][0]
+				const letters = token && token.word ? token.word.replace(/[^a-z]/g, "") : ""
+				if (letters)
+				{
+					this.simulateTypeString = letters
+					this.simulateType(wpmSimulator)
+					return
+				}
+			}
+			if (boss && boss.constructor.name === "Jormungandr" && boss.instaLetters && boss.instaLetters.length > 0)
+			{
+				this.simulateTypeString = boss.instaLetters[0].letter || ""
+				if (this.simulateTypeString)
+				{
+					this.simulateType(wpmSimulator)
+					return
 				}
 			}
 
@@ -954,16 +927,6 @@ export class Control extends Task
 			// Increment total mistypes.
 			totalMistypes++
 
-			// 错题本闭环：优先记录当前处于粘性锁定的目标，若尚未锁定则记录最近的目标
-			if (typeof global.recordSessionMistake === 'function' && currentWords && currentWords.length > 0)
-			{
-				let activeTarget = currentWords.find(w => w[2] && w[2].numMatchingLetters > 0)
-				let targetObj = activeTarget ? activeTarget[2] : (currentWords[0] ? currentWords[0][2] : null)
-				if (targetObj) {
-					global.recordSessionMistake(targetObj, "mistype")
-				}
-			}
-
 			// If Scapegoat augment.
 			if ("augment_scapegoat" in activeAugments && !inUpgradeMenu)
 			{
@@ -1061,20 +1024,7 @@ export class Control extends Task
 
 			// If current game language is Simplified Chinese, also generate displayed pinyin.
 			else if (isGameSimplifiedChinese && !obj.cyphered)
-			{
-				obj.displayedPinyin = obj.variantString
-				let variantObj = obj.wordVariants.find(variant => variant.word == obj.variantString)
-				if (variantObj && Array.isArray(variantObj.increments))
-				{
-					let characterCount = 0
-					for (let i = 0; i < variantObj.increments.length - 1; i++)
-					{
-						let v = variantObj.increments[i]
-						characterCount += v
-						obj.displayedPinyin = obj.displayedPinyin.slice(0, characterCount + i) + " " + obj.displayedPinyin.slice(characterCount + i)
-					}
-				}
-			}
+				obj.displayedPinyin = formatDisplayedPinyin(obj.variantString, obj.wordVariants)
 
 			// If complete match.
 			if (obj.numMatchingLetters == word.length)
@@ -1117,7 +1067,7 @@ export class Control extends Task
 					Date.now() - obj.wpmTimeStart,
 					false,
 					obj.cyphered,
-					word,
+					obj.cyphered ? obj.cypherString : obj.word,
 					obj
 				)
 			}
@@ -1137,15 +1087,6 @@ export class Control extends Task
 		// Use the right collection.
 		let currentWords = cyphered ? cyphersInUse : inUpgradeMenu ? wordsInUseMenu : wordsInUse
 
-		// --- 【伤寒论核心干预：结算级近防保险与精确实例锁定】 ---
-		if (!inUpgradeMenu && currentWords === wordsInUse) {
-			currentWords.sort((a, b) => {
-				let distA = (a[2] && a[2].getPosition) ? distanceBetween(a[2].getPosition(), screenCenter) : Infinity;
-				let distB = (b[2] && b[2].getPosition) ? distanceBetween(b[2].getPosition(), screenCenter) : Infinity;
-				return distA - distB;
-			});
-		}
-		// -------------------------------------------------------
 
 		Keylog = "************"
 		Joylog.fill(null)
@@ -1159,14 +1100,11 @@ export class Control extends Task
 			// Play word complete sound.
 			audioHandler.playAudioHookUI("word_complete")
 
-			// Update stat.
-			if (steamEnabled) steamStats.wordsTyped++
-
 			// If in-game, keep time records for wpm calculation.
 			if (!inUpgradeMenu)
 			{
 				totalTypingTime += timeTaken
-				charactersCompleted += isWord ? word.length : match[1].length
+				charactersCompleted += isWord ? (actualWord || word).length : match[1].length
 			}
 
 			// Calculate blitz bonus.
@@ -1251,17 +1189,6 @@ export class Control extends Task
 	{
 		let existingBlitz = powerups.find((powerup) => powerup.constructor.name == "Blitz") || factory.spawn(Blitz, 600)
 		existingBlitz.increment()
-	}
-
-	getSteamButtonOrigin(glyph)
-	{
-		if (steamEnabled && this.currentController)
-			return ISteamInput.GetDigitalActionOrigins(
-				this.currentController,
-				this.inGameControls,
-				this.inGameActions[actionNames[glyph]]
-			).originsOut[0]
-		else return ""
 	}
 
 	normalize(str)

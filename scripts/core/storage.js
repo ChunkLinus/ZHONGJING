@@ -14,7 +14,7 @@ export function mangleData(jsonData, key) {
 }
 
 export function demangle(byteArray, key) {
-    const view = new DataView(byteArray.buffer)
+    const view = new DataView(byteArray.buffer, byteArray.byteOffset, byteArray.byteLength)
     const littleEndian = true
     const storedHash = view.getInt32(0, littleEndian)
 
@@ -47,7 +47,7 @@ function hashByteArray(byteArray) {
 
 function addHash(byteArray) {
     const hash = hashByteArray(byteArray)
-    const view = new DataView(byteArray.buffer)
+    const view = new DataView(byteArray.buffer, byteArray.byteOffset, byteArray.byteLength)
     const littleEndian = true
     view.setUint32(0, hash, littleEndian)
 }

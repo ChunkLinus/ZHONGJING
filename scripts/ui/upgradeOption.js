@@ -285,7 +285,7 @@ export class UpgradeOption extends Node
 		// Word.
 		if (which == 0 || which == 2)
 		{
-			let matchedVariant = countMatchAllVariants(this.wordVariants, Keylog)
+			let matchedVariant = countMatchAllVariants(this.wordVariants, Keylog, isGameSimplifiedChinese ? false : true)
 			let word, match
 			if (isEastAsianPrimaryDisplay)
 			{
@@ -313,21 +313,13 @@ export class UpgradeOption extends Node
 			// Set Simplified Chinese secondary display.
 			else if (isGameSimplifiedChinese)
 			{
-				let displayedPinyin = matchedVariant.word || this.wordVariants[0].word
-				let variantObj = this.wordVariants.find(variant => variant.word == displayedPinyin)
-				let characterCount = 0
-				for (let i = 0; i < variantObj.increments.length - 1; i++)
-				{
-					let v = variantObj.increments[i]
-					characterCount += v
-					displayedPinyin = displayedPinyin.slice(0, characterCount + i) + " " + displayedPinyin.slice(characterCount + i)
-				}
+				let displayedPinyin = formatDisplayedPinyin(matchedVariant.word || this.wordVariants[0].word, this.wordVariants)
 				this.chinesePhoneticsDisplay.setText(displayedPinyin)
 				this.chinesePhoneticsDisplay.setIndex(matchedVariant.matchActual + Math.floor(matchedVariant.match))
 			}
 			
 			if (numMatched == this.word.length)
-				control.wordInput(this.word)
+				control.wordInput(this.word, 0, true, false, matchedVariant.word, this)
 		}
 
 		// Quicktime sequence.

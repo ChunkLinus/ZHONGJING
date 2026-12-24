@@ -28,22 +28,22 @@ import { VisualThemes } from '../data/visualTheme.js'
 		}
 
 		// Load icon fonts.
-		global.pickupIcons = await Font.fromFile('@/fonts/Pickup-Icons-Glyphica.ttf', scalePix(30), {antialias: true})
-		global.pickupIconsLarge = await Font.fromFile('@/fonts/Pickup-Icons-Glyphica.ttf', scalePix(50), {antialias: true})
+		global.pickupIcons = await Font.fromFile('@/fonts/Pickup-Icons.ttf', scalePix(30), {antialias: true})
+		global.pickupIconsLarge = await Font.fromFile('@/fonts/Pickup-Icons.ttf', scalePix(50), {antialias: true})
 		global.interfaceIconsSmall = await Font.fromFile('@/fonts/Interface-Icons.ttf', scalePix(15), {antialias: true})
 		global.interfaceIcons = await Font.fromFile('@/fonts/Interface-Icons.ttf', scalePix(30), {antialias: true})
 		global.interfaceIconsMedium = await Font.fromFile('@/fonts/Interface-Icons.ttf', scalePix(70), {antialias: true})
 		global.interfaceIconsLarge = await Font.fromFile('@/fonts/Interface-Icons.ttf', scalePix(120), {antialias: true})
 		global.interfaceIconsLarger = await Font.fromFile('@/fonts/Interface-Icons.ttf', scalePix(200), {antialias: true})
 		global.interfaceIconsExtraLarge = await Font.fromFile('@/fonts/Interface-Icons.ttf', scalePix(500), {antialias: true})
-		global.quicktimeFontSmall = await Font.fromFile('@/fonts/SourceCodeProGlyphica.ttf', scalePix(35), {antialias: true})
-		global.quicktimeFont = await Font.fromFile('@/fonts/SourceCodeProGlyphica.ttf', scalePix(55), {antialias: true})
-		global.quicktimeFontLarge = await Font.fromFile('@/fonts/SourceCodeProGlyphica.ttf', scalePix(65), {antialias: true})
-		global.titleIcons = await Font.fromFile('@/fonts/Title-Icons-Glyphica.ttf', scalePix(55), {antialias: true})
-		global.titleIconsLarge = await Font.fromFile('@/fonts/Title-Icons-Glyphica.ttf', scalePix(65), {antialias: true, webglHeightScale: 1.2})
-		global.titleIconsExtraLarge = await Font.fromFile('@/fonts/Title-Icons-Glyphica.ttf', scalePix(250), {antialias: true, webglHeightScale: 1.2})
-		global.lootIcons = await Font.fromFile('@/fonts/Loot-Icons-Glyphica.ttf', scalePix(100), {antialias: true, webglHeightScale: 1.2})
-		global.evolutionIcons = await Font.fromFile('@/fonts/Evolution-Icons-Glyphica.ttf', scalePix(200), {antialias: true, webglHeightScale: 1.3, webglYOffset: 25 })
+		global.quicktimeFontSmall = await Font.fromFile('@/fonts/SourceCodePro-Icons.ttf', scalePix(35), {antialias: true})
+		global.quicktimeFont = await Font.fromFile('@/fonts/SourceCodePro-Icons.ttf', scalePix(55), {antialias: true})
+		global.quicktimeFontLarge = await Font.fromFile('@/fonts/SourceCodePro-Icons.ttf', scalePix(65), {antialias: true})
+		global.titleIcons = await Font.fromFile('@/fonts/Title-Icons.ttf', scalePix(55), {antialias: true})
+		global.titleIconsLarge = await Font.fromFile('@/fonts/Title-Icons.ttf', scalePix(65), {antialias: true, webglHeightScale: 1.2})
+		global.titleIconsExtraLarge = await Font.fromFile('@/fonts/Title-Icons.ttf', scalePix(250), {antialias: true, webglHeightScale: 1.2})
+		global.lootIcons = await Font.fromFile('@/fonts/Loot-Icons.ttf', scalePix(100), {antialias: true, webglHeightScale: 1.2})
+		global.evolutionIcons = await Font.fromFile('@/fonts/Evolution-Icons.ttf', scalePix(200), {antialias: true, webglHeightScale: 1.3, webglYOffset: 25 })
 
 		let themes = VisualThemes()
 		let theme = visualTheme in themes ? themes[visualTheme] : themes.theme_light_mode
@@ -61,8 +61,10 @@ import { VisualThemes } from '../data/visualTheme.js'
 		global.typingFontSmall = await loadFont(theme.typingFontSmall || themes.theme_light_mode.typingFontSmall)
 		global.grandRegular = await loadFont(theme.grandRegular || themes.theme_light_mode.grandRegular)
 		global.grandRegularSmall = await loadFont(theme.grandRegularSmall || themes.theme_light_mode.grandRegularSmall)
+		global.heroTitleFont = await loadFont({ font: 'NTF-Grand-Regular.ttf', size: 120, webglScale: 0.867, webglHeightScale: .95 })
+		global.heroTitleFontLarge = await loadFont({ font: 'NTF-Grand-Regular.ttf', size: 145, webglScale: 0.867, webglHeightScale: .95 })
 
-		// East Asian (Korean, Simplified Chinese, Traditional Chinese)
+		// East Asian (Simplified Chinese)
 		global.regularEastAsian = await loadFont(theme.regularEastAsian || themes.theme_light_mode.regularEastAsian)
 		global.regularEastAsianMedium = await loadFont(theme.regularEastAsianMedium || themes.theme_light_mode.regularEastAsianMedium)
 		global.regularEastAsianSmall = await loadFont(theme.regularEastAsianSmall || themes.theme_light_mode.regularEastAsianSmall)
@@ -70,12 +72,12 @@ import { VisualThemes } from '../data/visualTheme.js'
 		global.titleEastAsian = await loadFont(theme.titleEastAsian || themes.theme_light_mode.titleEastAsian)
 		global.titleEastAsianSmall = await loadFont(theme.titleEastAsianSmall || themes.theme_light_mode.titleEastAsianSmall)
 
-		// Japanese.
-		global.regularJapanese = await loadFont(theme.regularJapanese || themes.theme_light_mode.regularJapanese)
-		global.regularJapaneseMedium = await loadFont(theme.regularJapaneseMedium || themes.theme_light_mode.regularJapaneseMedium)
-		global.regularJapaneseSmall = await loadFont(theme.regularJapaneseSmall || themes.theme_light_mode.regularJapaneseSmall)
-		global.titleJapanese = await loadFont(theme.titleJapanese || themes.theme_light_mode.titleJapanese)
-		global.titleJapaneseSmall = await loadFont(theme.titleJapaneseSmall || themes.theme_light_mode.titleJapaneseSmall)
+		// Reuse loaded East Asian fonts instead of loading 48 MB of unused Japanese CJK fonts.
+		global.regularJapanese = global.regularEastAsian
+		global.regularJapaneseMedium = global.regularEastAsianMedium
+		global.regularJapaneseSmall = global.regularEastAsianSmall
+		global.titleJapanese = global.titleEastAsian
+		global.titleJapaneseSmall = global.titleEastAsianSmall
 
 		// Cyrillic.
 		global.titleCyrillic = await loadFont(theme.titleCyrillic || themes.theme_light_mode.titleCyrillic)
@@ -114,30 +116,6 @@ export class Interface extends Task {
 		this.hudTopVisible = false
 		this.hudBottomVisible = false
 		this.hintsVisible = false
-
-		// Steam specific stuff.
-		if (steamEnabled)
-		{
-			// Register listener for Steam Overlay.
-			callback.addListener("GameOverlayActivated", this.steamOverlay)
-
-			// Show announcement on Steam Community if it's newer than last announcement read.
-			if (!("firstLevelUpDone" in save))
-			{
-				// Skip announcement on first run cause bad UX.
-				save.lastAnnouncementRead = latestAnnouncement
-				saveGame()
-			}
-			else if (!("lastAnnouncementRead" in save) || save.lastAnnouncementRead < latestAnnouncement)
-			{
-				save.lastAnnouncementRead = latestAnnouncement
-				ISteamFriends.ActivateGameOverlayToWebPage(
-					latestAnnouncementLink,
-					EActivateGameOverlayToWebPageMode.k_EActivateGameOverlayToWebPageMode_Modal
-				)
-				saveGame()
-			}
-		}
 
 		// Start event loop.
 		this.start()
@@ -307,15 +285,6 @@ export class Interface extends Task {
 		}
 		if (!ui.main_menu.augments.hidden)
 			ui.main_menu.augments.refresh()
-	}
-
-	steamOverlay(data)
-	{
-		if (data.m_bActive > 0
-			&& currentScreen == game
-			&& !isPaused()
-		)
-			ui.pauseMenu.startIntro()
 	}
 
 	disableAllTurretButtons(disable = true)

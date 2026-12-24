@@ -1,6 +1,5 @@
 /*
- *  Glyphica
- *  (c) 2025 AliasBLACK Pte. Ltd.
+ *  ZHONGJING
  */
 
 // Import libraries.
@@ -17,28 +16,22 @@ import { Factory } from './factory.js'
 import { LoadAll, saveGame } from './loader.js'
 import { BGM } from './bgm.js'
 import { Modifiers } from './modifiers.js'
-import { GlyphicaConsole } from './console.js'
+import { GameLogger } from './console.js'
 import { platform_overrides } from './platform_overrides.js'
 import { Callback } from './callback.js'
-//import { itemInstalled } from './workshop.js'
 
 export default class MyGame extends Task
 {	
 	constructor()
 	{
 		super({priority: 101})
-		Sphere.fullScreen
+		if (!isOozaru)
+		{
+			Sphere.frameRate = 60
+			global.expectedFrameTime = 1000 / Sphere.frameRate
+		}
 
 		platform_overrides()
-
-		// Init Steam API.
-		if (steamEnabled)
-		{
-			SteamAPI.Init()
-			ISteamUserStats.RequestCurrentStats()
-			steamStats.lootCollected = ISteamUserStats.GetStatInt32("lootCollected").pData
-			steamStats.wordsTyped = ISteamUserStats.GetStatInt32("wordsTyped").pData
-		}
 		
 		// Physics engine and delta calculation.
 		global.physics = Matter.Engine.create()
@@ -47,8 +40,8 @@ export default class MyGame extends Task
 		// Set callback if user using IME.
 		Sphere.onIMESetContext((active) => IMEActiveWarningTrigger = active)
 
-		// Start console.
-		global.console = new GlyphicaConsole()
+		// Start runtime logger & F9 dev console.
+		global.console = new GameLogger()
 
 		if (!Sphere.audioEnabled())
 		{
@@ -82,10 +75,6 @@ export default class MyGame extends Task
 				this.prevGameWindowWidth = Surface.Screen.width
 				window.addEventListener('resize', this.resizeEvent.bind(this))
 			}
-
-			//global.callback.addListener("ItemInstalled", (item) => {
-			//	itemInstalled(item)
-			//})
 		})
 	}
 
@@ -119,16 +108,6 @@ export default class MyGame extends Task
 		// Update global timer.
 		if (currentScreen == game && !isPaused())
 			timeElapsed += delta
-
-		// Run Steam callbacks.
-		if (steamEnabled && global.callback)
-			SteamAPI.RunCallbacks()
-				.forEach(cb => {
-					if ("callID" in cb)
-						callback.triggerSteamAPICallback(cb.callID, cb)
-					else
-						callback.triggerCallback(cb.name, cb)
-				})
 		
 		// Update physics engine.
 		Matter.Engine.update(physics, delta)
@@ -148,10 +127,6 @@ export default class MyGame extends Task
 
 	on_shutDown()
 	{
-		// Shutdown Steam API.
-		if (steamEnabled)
-			SteamAPI.Shutdown()
-
 		// Profile factory.
 		console.log("Task factory")
 		for (const pair of Object.entries(factory.archives))

@@ -526,8 +526,6 @@ class EndlessModeButton extends TurretScreenButton
 					ui.main_menu.hide()
 					missionMode = false
 					selectedTurret = this.turret.weapon
-					if (steamEnabled)
-						ISteamFriends.SetRichPresence("ClassName", this.turret.weapon.name)
 					startGame()
 					control.suspend(false)
 				})
@@ -561,8 +559,6 @@ class StartResumeButton extends TurretScreenButton
 		// If resuming existing game
 		if (this.turret.weapon.name in save.gameStates)
 		{
-			if (steamEnabled)
-				ISteamFriends.SetRichPresence("ClassName", this.turret.weapon.name)
 			this.focusEnd()
 			ui.main_menu.turrets.startExtro()
 			ui.main_menu.left.startExtro()

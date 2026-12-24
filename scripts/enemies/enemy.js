@@ -1,13 +1,13 @@
+import { renderClozeText } from '../ui/clozeText.js'
 import { Matter, Random, Easing, Prim } from 'sphere-runtime'
 import { Entity } from '../core/entityFactory.js'
 import { Debris } from '../effects/debris.js'
 import { Damage } from '../effects/damage.js'
 import { WarderProtection } from './warderProtection.js'
-import { Scalers } from '../data/difficultyScalers.js'
 import { FastTween } from '../core/fastTween.js'
 import { GiveWeapon } from '../data/weaponsList.js'
 import { triggerDoubleDamage } from '../pickups/doubleDamage.js'
-import { resolveOverlaps } from '../libs/avoid-overlap.js'
+import './wordRepulsion.js'
 
 // Status Effects
 import { BleedEffect } from '../effects/bleed.js'
@@ -143,8 +143,7 @@ export const renderWord = function(obj, stalkerCoverWord)
 			obj.cypherQuicktimeString
 		word = getQuickTimeString(obj.cyphered ? cypherQuicktimeString : obj.quicktime)
 		font = quicktimeFont
-		/*伤寒论强制阻断拼音渲染*/
-		/*printToScreen(
+		printToScreen(
 			obj,
 			word,
 			obj.numMatchingQuicktimeSymbols,
@@ -153,7 +152,6 @@ export const renderWord = function(obj, stalkerCoverWord)
 			pos.y - obj.wordOffset - quicktimeFont.height,
 			stalkerCoverWord
 		)
-			*/
 	}
 
 	// Else, print word on screen.
@@ -196,10 +194,9 @@ export const renderWord = function(obj, stalkerCoverWord)
 			matchingLetters = obj.variantMatches
 		}
 		
-		// Print pinyin on top of words if Simplified Chinese.
+		// Print pinyin on top of words if Simplified Chinese (only when temp dev revealHiddenChars is ON).
 		let chinesePhoneticsDisplayHeight = 0
-		if (!obj.cyphered && isGameSimplifiedChinese && obj.displayedPinyin && false)
-			//条件加了&&flase永不触发
+		if (global.revealHiddenChars && !obj.clozeQuestion && !obj.cyphered && isGameSimplifiedChinese && obj.displayedPinyin)
 		{
 			chinesePhoneticsDisplayHeight = typingFontMedium.height
 			printToScreen(
@@ -244,167 +241,9 @@ export const renderWord = function(obj, stalkerCoverWord)
 			)
 
 
-		// --- 【阶段二·视觉与渲染重构：槽位动态翻字点亮 + 战术锁定聚焦框 + 实时拼音反馈】 ---
-		if (obj.shanghanQuestion && !stalkerCoverWord && !obj.cyphered) {
-			let isLocked = (obj.numMatchingLetters > 0);
-			let opacity = obj.omenOpacity() * ui.inGameWordOpacity * obj.overlapOpacity;
+		if (obj.clozeQuestion && !obj.cyphered) {
+            renderClozeText(obj, pos, font)
 
-			// 1. 动态槽位翻字机制 (Dynamic Cloze Reveal)
-			let targetWord = obj.word || "";
-			let targetLen = targetWord.length;
-			let matchedCount = Math.min(Math.floor(obj.numMatchingLetters || 0), targetLen);
-
-			// 组装实时槽位：已敲出的汉字逐个点亮翻开，未敲出部分保持为下划线
-			let revealedStr = targetWord.slice(0, matchedCount);
-			let blankStr = "_".repeat(Math.max(0, targetLen - matchedCount));
-			let liveSlot = "[" + revealedStr + blankStr + "]";
-
-			// 将实时动态槽位注入经文原句
-			let dynamicQuestion = obj.shanghanQuestion.replace("[____]", liveSlot);
-
-			// 2. 原版打字机平滑浮现逻辑
-			let renderedCount = Math.floor(dynamicQuestion.length * obj.wordRegenPercentage);
-			let visibleQuestion = dynamicQuestion.slice(0, renderedCount);
-
-			// 3. 动态宽屏双行排版算法（优先寻找中文句读断句）
-			let lines = [];
-			if (visibleQuestion.length <= 16) {
-				lines.push(visibleQuestion);
-			} else {
-				let mid = Math.ceil(visibleQuestion.length / 2);
-				let commaIdx = -1;
-				for (let offset = 0; offset <= 4; offset++) {
-					if ("，、；。".includes(visibleQuestion[mid + offset])) { commaIdx = mid + offset + 1; break; }
-					if ("，、；。".includes(visibleQuestion[mid - offset])) { commaIdx = mid - offset + 1; break; }
-				}
-				let splitPoint = commaIdx > 0 ? commaIdx : mid;
-				lines.push(visibleQuestion.slice(0, splitPoint));
-				lines.push(visibleQuestion.slice(splitPoint));
-			}
-
-			// 4. 计算文本总包围盒与锚点
-			let maxLineWidth = 0;
-			for (let l of lines) {
-				let lw = font.widthOf(l);
-				if (lw > maxLineWidth) maxLineWidth = lw;
-			}
-			let currentY = pos.y - obj.wordOffset - font.height;
-			let totalHeight = lines.length * font.height;
-
-			// 5. 战术聚焦准星框与底衬（仅在被锁定敲击时激活高亮）
-			if (isLocked) {
-				let padX = scalePix(10);
-				let padY = scalePix(4);
-				let boxX1 = pos.x - maxLineWidth / 2 - padX;
-				let boxX2 = pos.x + maxLineWidth / 2 + padX;
-				let boxY1 = currentY - padY;
-				let boxY2 = currentY + totalHeight + padY;
-
-				// 绘制半透明深色战术底衬，增强复杂怪潮下的文字辨识度
-				PrimNative.drawFilledRectangle(
-					Surface.Screen,
-					boxX1, boxY1, boxX2, boxY2,
-					darkGray.fadeTo(0.75 * opacity)
-				);
-
-				// 绘制高亮锁定边框（暖金配色）
-				PrimNative.drawRectangle(
-					Surface.Screen,
-					boxX1, boxY1, boxX2, boxY2,
-					scalePix(2),
-					paleYellow.fadeTo(0.9 * opacity)
-				);
-
-				// 头顶悬浮拼音反馈总线：大考闭卷模式下彻底隐藏，其余模式在锁定时高亮注音音节
-				if (obj.displayedPinyin && global.pinyinAssistMode !== "exam") {
-					let pyY = boxY1 - typingFontMedium.height - scalePix(3);
-					let pyW = typingFontMedium.widthOf(obj.displayedPinyin);
-					typingFontMedium.drawText(
-						Surface.Screen,
-						pos.x - pyW / 2,
-						pyY,
-						obj.displayedPinyin,
-						paleYellow.fadeTo(opacity)
-					);
-				}
-			} else {
-				// 未锁定状态：仅在智能助记模式(assist)下且接近防线(<220px)时淡入辅助拼音；半闭卷与纯闭卷下绝不提前剧透
-				let distToCenter = (pos && screenCenter) ? distanceBetween(pos, screenCenter) : 999;
-				if (global.pinyinAssistMode === "assist" && obj.displayedPinyin && distToCenter < scalePix(220)) {
-					let assistFactor = Math.min(0.6, (scalePix(220) - distToCenter) / scalePix(120));
-					let pyY = currentY - typingFontMedium.height - scalePix(4);
-					let pyW = typingFontMedium.widthOf(obj.displayedPinyin);
-					typingFontMedium.drawText(
-						Surface.Screen,
-						pos.x - pyW / 2,
-						pyY,
-						obj.displayedPinyin,
-						midGray.fadeTo(assistFactor * opacity)
-					);
-				}
-			}
-
-			// 6. 配色与槽位分段渲染（Segmented Rendering）
-			let baseTextColor = isLocked ? paleYellow.fadeTo(0.85 * opacity) : midGray.fadeTo(0.5 * opacity);
-			let highlightCharColor = paleYellow.fadeTo(1.0 * opacity); // 已翻开汉字：高亮纯暖金
-			let dimBlankColor = midGray.fadeTo(0.35 * opacity);        // 未翻开下划线：浅暗灰
-			let bracketColor = isLocked ? paleYellow.fadeTo(opacity) : midGray.fadeTo(0.7 * opacity);
-
-			for (let l of lines) {
-				let lineStartX = pos.x - font.widthOf(l) / 2;
-				let openIdx = l.indexOf("[");
-				let closeIdx = l.indexOf("]");
-
-				// 若当前行不包含完整槽位括号，直接单色绘制
-				if (openIdx === -1 || closeIdx === -1 || closeIdx < openIdx) {
-					font.drawText(Surface.Screen, lineStartX, currentY, l, baseTextColor);
-				} else {
-					// 包含槽位：分段绘制（前文 + [ + 已翻字 + 下划线 + ] + 后文）
-					let beforeText = l.slice(0, openIdx);
-					let insideText = l.slice(openIdx + 1, closeIdx);
-					let afterText = l.slice(closeIdx + 1);
-
-					let curX = lineStartX;
-
-					// 前文
-					if (beforeText.length > 0) {
-						font.drawText(Surface.Screen, curX, currentY, beforeText, baseTextColor);
-						curX += font.widthOf(beforeText);
-					}
-
-					// 左括号
-					font.drawText(Surface.Screen, curX, currentY, "[", bracketColor);
-					curX += font.widthOf("[");
-
-					// 槽位内部：分离已翻字与下划线
-					let firstUnderscore = insideText.indexOf("_");
-					if (firstUnderscore === -1) {
-						font.drawText(Surface.Screen, curX, currentY, insideText, highlightCharColor);
-						curX += font.widthOf(insideText);
-					} else {
-						let matchedChars = insideText.slice(0, firstUnderscore);
-						let blanks = insideText.slice(firstUnderscore);
-						if (matchedChars.length > 0) {
-							font.drawText(Surface.Screen, curX, currentY, matchedChars, highlightCharColor);
-							curX += font.widthOf(matchedChars);
-						}
-						if (blanks.length > 0) {
-							font.drawText(Surface.Screen, curX, currentY, blanks, dimBlankColor);
-							curX += font.widthOf(blanks);
-						}
-					}
-
-					// 右括号
-					font.drawText(Surface.Screen, curX, currentY, "]", bracketColor);
-					curX += font.widthOf("]");
-
-					// 后文
-					if (afterText.length > 0) {
-						font.drawText(Surface.Screen, curX, currentY, afterText, baseTextColor);
-					}
-				}
-				currentY += font.height;
-			}
 		} else {
 			// 原版逻辑兜底
 			printToScreen(
@@ -414,28 +253,42 @@ export const renderWord = function(obj, stalkerCoverWord)
 				font,
 				pos.x - font.widthOf(word) / 2,
 				pos.y - obj.wordOffset - font.height,
-				stalkerCoverWord
+				stalkerCoverWord && !global.revealHiddenChars
 			)
 		}
-	} // <--- 确保保留这个闭合大括号！
+	}
 
 	
 	// Draw box and power of 2 if double word.
 	if (obj.doubleWord)
 	{
+		const box = (obj.clozeQuestion && !obj.cyphered && obj.clozeBox)
+			? obj.clozeBox
+			: {
+				x: pos.x,
+				y: pos.y - obj.wordOffset - font.height,
+				width: font.widthOf(word),
+				height: font.height,
+				pad: scalePix(5),
+				pinyinHeight: 0
+			}
+		const left = box.x - box.width / 2 - Math.max(box.pad, scalePix(10))
+		const right = box.x + box.width / 2 + Math.max(box.pad, scalePix(10))
+		const top = box.y - box.pinyinHeight - scalePix(5)
+		const bottom = box.y + box.height + scalePix(5)
 		PrimNative.drawRectangle(
 			Surface.Screen,
-			pos.x - font.widthOf(word) / 2 - scalePix(10),
-			pos.y - obj.wordOffset - font.height - scalePix(5),
-			pos.x + font.widthOf(word) / 2 + scalePix(10),
-			pos.y - obj.wordOffset + scalePix(5),
+			left,
+			top,
+			right,
+			bottom,
 			2,
 			midGray.fadeTo(.5 * ui.inGameWordOpacity * obj.overlapOpacity)
 		)
 		typingFontLarge.drawText(
 			Surface.Screen,
-			pos.x + font.widthOf(word) / 2 + scalePix(15),
-			pos.y - obj.wordOffset - font.height - scalePix(10),
+			right + scalePix(5),
+			top - scalePix(5),
 			"²",
 			midGray.fadeTo(.5 * ui.inGameWordOpacity * obj.overlapOpacity)
 		)
@@ -529,6 +382,21 @@ export class Enemy extends Entity
 	{
 		this.cyphered = false
 		this.weakened = false
+		this.clozeLayout = null
+		this.clozeBox = null
+		this._repelState = null
+		this.regeneratingWord = false
+		this.gracePeriod = false
+		this.numMatchingLetters = 0
+		this.numMatchingQuicktimeSymbols = 0
+		this.heatRayCooldown = 0
+		this.heatRayStacks = 0
+		this.overlapTweenDirection = 0
+		if (this.overlapOffset)
+		{
+			this.overlapOffset.x = 0
+			this.overlapOffset.y = 0
+		}
 		if (genWord) this.refreshWord()
 		this.active = true
 		this.threat = threat
@@ -544,6 +412,7 @@ export class Enemy extends Entity
 				{
 					spawner.removeThreat(this)
 					this.active = false
+					this.running = false
 					this.cease()
 					return
 				}
@@ -586,7 +455,7 @@ export class Enemy extends Entity
 			
 			case "coldStatus":
 				let coldModifier = modifiers.allModifiers.global.perc.totalModifier.duration
-					+ "cold" in modifiers.allModifiers ? modifiers.allModifiers.cold.perc.totalModifier.duration : 0
+					+ ("cold" in modifiers.allModifiers ? modifiers.allModifiers.cold.perc.totalModifier.duration : 0)
 				if (existingStatus)
 					existingStatus[1] = 300 * (1 + coldModifier)
 				else
@@ -676,77 +545,24 @@ export class Enemy extends Entity
 			.then(() => this.overlapTweenDirection = 0)
 	}
 
-	// Handle overlaps.
+	// Handle overlaps: text stays rigidly locked above each enemy body;
+	// physical separation is handled by wordRepulsion.js.
 	handleOverlap()
 	{
-		const pos = this.getPosition()
-
-		// If "Avoid Overlap" option disabled, fade on overlap.
-		if (!avoidOverlap) {
-			const bounds = this.getAbsoluteBounds(this)
-			const myDist = distanceBetween(pos, screenCenter)
-
-			const isOverlapped = hostilesArray.some(enemy => {
-				if (enemy.getType() !== type.enemy || !enemy.word) return false
-				return Matter.Bounds.overlaps(bounds, this.getAbsoluteBounds(enemy)) &&
-					myDist > distanceBetween(enemy.getPosition(), screenCenter)
-			})
-
-			if (isOverlapped && this.overlapOpacity > this.overlapMinOpacity) {
-				this.transitionOpacity(this.overlapMinOpacity, -1)
-			} else if (!isOverlapped && this.overlapOpacity < 1) {
-				this.transitionOpacity(1, 1)
-			}
-			return
+		if (this.overlapOffset)
+		{
+			this.overlapOffset.x = 0
+			this.overlapOffset.y = 0
 		}
-
-		// Else, avoid overlap.
-		const lerpSpeed = 0.01
-		const neighborDist = scalePix(260)
-
-		const items = hostilesArray
-			.filter(e => e.getType() === type.enemy && e.word && distanceBetween(pos, e.getPosition()) <= neighborDist)
-			.map(e => ({
-				bounds: this.getAbsoluteBounds(e),
-				priority: -distanceBetween(e.getPosition(), screenCenter),
-				entity: e
-			}))
-
-		if (items.length > 1) {
-			const offsets = resolveOverlaps(items, { maxOffset: scalePix(100) })
-			for (const [enemy, target] of offsets) {
-				enemy.overlapOffset.x += (target.x - enemy.overlapOffset.x) * lerpSpeed
-				enemy.overlapOffset.y += (target.y - enemy.overlapOffset.y) * lerpSpeed
-			}
-		} else {
-			// Return to zero
-			this.overlapOffset.x *= (1 - lerpSpeed)
-			this.overlapOffset.y *= (1 - lerpSpeed)
-		}
+		this.overlapOpacity = 1
 	}
 
 	on_update()
 	{
 		if (this.active && !isPaused())
 		{
-			// --- 【仲景模拟器：绝对目标物理静止】 ---
-			if (this.shanghanBaseSpeed === undefined) {
-				this.shanghanBaseSpeed = this.currentSpeed || 0;
-			}
-
-			// 二进制判断：是否被玩家敲击并锁定
-			let isLocked = (this.numMatchingLetters > 0);
-
-			if (isLocked) {
-				// 专注锁定：物理引擎速度向量强行归零，死死钉在原地
-				this.currentSpeed = 0;
-				if (this.body) Matter.Body.setVelocity(this.body, {x:0, y:0}); 
-			} else {
-				// 脱离锁定：瞬间恢复原始行军速度
-				this.currentSpeed = this.shanghanBaseSpeed;
-			}
-
-			// Fire update function. (仅被钉住时跳过逻辑刷新)
+			// Pause actions while typing; preserve speed for movement and pool reuse.
+			let isLocked = this.numMatchingLetters > 0 || this.numMatchingQuicktimeSymbols > 0
 			if (!isLocked && 
 				!powerup_freeze &&
 				!this.statusEffects.some(status => status[0] == "coldStatus") &&
@@ -771,7 +587,7 @@ export class Enemy extends Entity
 					currentTurret.constructor.name == "Overmind" &&
 					currentTurret.nullField == 2 &&
 					currentTurret.currentTargets.some(target => target == this) &&
-					!this.statusEffects[i][0] == "electricStatus"
+						this.statusEffects[i][0] != "electricStatus"
 				)
 					continue
 
@@ -841,6 +657,37 @@ export class Enemy extends Entity
 
 	updateWordBounds()
 	{
+		if (this.clozeQuestion && !this.cyphered)
+		{
+			const font = regularEastAsianLarge
+			const pad = scalePix(8)
+			let width, height
+			if (this.clozeBox)
+			{
+				width = this.clozeBox.width
+				height = this.clozeBox.height + (this.clozeBox.pinyinHeight || 0)
+			}
+			else
+			{
+				const slot = "[" + "_".repeat((this.word || "").length || 4) + "]"
+				const preview = this.clozeQuestion.replace("[____]", slot)
+				const maxW = typeof Surface !== "undefined" && Surface.Screen
+					? Math.min(scalePix(440), Surface.Screen.width - scalePix(40))
+					: scalePix(440)
+				const lines = typeof eastAsianWordWrap === "function"
+					? eastAsianWordWrap(font, preview, maxW)
+					: [preview]
+				width = Math.max(...lines.map(line => font.widthOf(line)))
+				height = lines.length * font.height
+			}
+			const halfWidth = width * .5 + pad
+			this.wordBounds.min.x = -halfWidth
+			this.wordBounds.min.y = -this.wordOffset - height - pad
+			this.wordBounds.max.x = halfWidth
+			this.wordBounds.max.y = -this.wordOffset + pad
+			return
+		}
+
 		let font, word
 		if (usingController)
 		{
@@ -872,7 +719,7 @@ export class Enemy extends Entity
 
 	setHealth(health)
 	{
-		const scaledHealth = health * Scalers.enemyHealth * (omenLevel >= 4 ? 2 : omenLevel >= 1 ? 1.5 : 1)
+		const scaledHealth = health * (omenLevel >= 4 ? 2 : omenLevel >= 1 ? 1.5 : 1)
 		this.currentHealth = scaledHealth
 		this.health = scaledHealth
 	}
@@ -914,8 +761,11 @@ export class Enemy extends Entity
 
 		// If East Asian primary display & Stalker, make sure it's not a one character word.
 		if (isEastAsianPrimaryDisplay && this.constructor.name.includes("Stalker"))
-			while (this.word.length <= 1)
+		{
+			let stalkerAttempts = 0
+			while (this.word && this.word.length <= 1 && stalkerAttempts++ < 10)
 				addWord(this)
+		}
 
 		// If this is not the word enemy spawned with, do regeneration animation.
 		if (regenerateWordDelay)
@@ -954,12 +804,6 @@ export class Enemy extends Entity
 		let position = this.getPosition()
 		for (let i = 0; i < 10; i++)
 			factory.spawn(Debris, position.x, position.y)
-	}
-
-	recordBreach()
-	{
-		if (typeof global.recordSessionMistake === 'function')
-			global.recordSessionMistake(this, "breach")
 	}
 
 	destroy()
@@ -1284,12 +1128,12 @@ export class Enemy extends Entity
 		}
 
 		// Vampirism.
-		if (isCrit && weapon.allDamageTags.includes("tag_kinetic") && "item_vampirism" in serializedLoot)
+		if (weapon && isCrit && weapon.allDamageTags.includes("tag_kinetic") && "item_vampirism" in serializedLoot)
 			currentTurret.addHealth(Math.ceil(.05 * damage))
 
 		// Lamprey Augment.
 		let range = distanceBetween(screenCenter, this.getPosition())
-		if (range < longRange && weapon.constructor.nonDamageTags().includes("tag_damageOverTime") && "augment_lamprey" in activeAugments)
+		if (weapon && range < longRange && weapon.constructor.nonDamageTags().includes("tag_damageOverTime") && "augment_lamprey" in activeAugments)
 			currentTurret.addHealth(1)
 
 		return { damage: damage, isCrit: isCrit }
@@ -1306,15 +1150,15 @@ export class Enemy extends Entity
 	destroyedByPlayer(weapon, isCrit, forceDamageType = null)
 	{
 		// Add rewards.
-		addExperience(this.experience * (1 + weapon.mod.experience))
+		addExperience(this.experience * (1 + (weapon ? weapon.mod.experience : 0)))
 
 		// SFX.
-		if (weapon.constructor.name == "HeatRay")
+		if (weapon && weapon.constructor.name == "HeatRay")
 			audioHandler.playAudioHook("heatray_destroy_enemy", getPanFromX(this.getPosition().x))
 
 		// Register kill
 		const weapons = [...allWeapons, currentTurret]
-		if (this.canSpawnPowerups && weapon.isWeapon)
+		if (this.canSpawnPowerups && weapon && weapon.isWeapon)
 		{
 			// Enlightment Loot
 			weapon.registerKill()
@@ -1329,6 +1173,7 @@ export class Enemy extends Entity
 		if (
 			currentTurret.constructor.name == "SplatterShot" &&
 			currentTurret.infestation == 2 &&
+			weapon &&
 			weapon.constructor.nonDamageTags().includes("tag_status")
 		)
 		{
@@ -1338,7 +1183,7 @@ export class Enemy extends Entity
 		}
 
 		// Violent Discharge Augment
-		if ("augment_violentDischarge" in activeAugments && weapon.constructor.name == "Static")
+		if ("augment_violentDischarge" in activeAugments && weapon && weapon.constructor.name == "Static")
 		{
 			if (Random.chance(0.5))
 			{
@@ -1364,6 +1209,7 @@ export class Enemy extends Entity
 
 		// Bloodbath I & II Evolution
 		if (
+			weapon &&
 			weapon.constructor.name == "Chopper" &&
 			this.statusEffects.some(status => status[0] === "kineticStatus") &&
 			weapon.bloodbath > 0

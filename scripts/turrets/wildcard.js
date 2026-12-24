@@ -332,7 +332,7 @@ export class Wildcard extends Turret
 		// Draw faint circle beneath turret.
 		PrimNative.drawCircle(Surface.Screen, screenCenter.x, screenCenter.y, scalePix(20), scalePix(2), midGray.fadeTo(.2))
 
-		// Skip if currentShape == null (happens during wiki generation)
+		// Skip if currentShape == null
 		if (!this.currentShape) return
 
 		// Render turret.

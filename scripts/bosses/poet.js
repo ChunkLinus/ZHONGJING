@@ -41,38 +41,51 @@ export class Poet extends Entity
 		this.leftHandSide = ""
 		this.rightHandSide = ""
 
-		// Pick random paragraph.
-		this.paragraph = Random.sample(paragraphs [
-			currentGameLanguage in paragraphs &&
-			paragraphs[currentGameLanguage].length > 0 ?
-				currentGameLanguage :
-				"english"
-		])
+		const customPoet = (isGameSimplifiedChinese && typeof global.buildClozePoetParagraph === "function") ?
+			global.buildClozePoetParagraph(currentGameLanguage) :
+			null
 
-		// Break up paragraph into sentences if Simplified Chinese.
-		if (isGameChinese)
+		if (customPoet)
 		{
-			this.variants = this.paragraph[0].split(" ").map(py => py + " ")
-			this.paragraph = this.paragraph[1]
+			this.paragraph = customPoet.paragraph
+			this.variants = customPoet.variants
 		}
-
-		// Grab secondary text, if any.
-		else if (hasSecondaryText && Array.isArray(this.paragraph))
+		else
 		{
-			this.secondaryText = this.paragraph[1].split(" ")
-			if (this.secondaryText.length != this.paragraph[0].split(" ").length)
+			// Pick random paragraph.
+			const fallbackLang = isGameChinese && "schinese" in paragraphs ? "schinese" : "english"
+			this.paragraph = Random.sample(paragraphs [
+				currentGameLanguage in paragraphs &&
+				paragraphs[currentGameLanguage].length > 0 ?
+					currentGameLanguage :
+					fallbackLang
+			])
+
+			// Break up paragraph into sentences if Simplified Chinese.
+			if (isGameChinese)
 			{
-				console.log(`Secondary text for Poet is not the same word count as primary text for ${wordlists[currentGameLanguage].language_name} language.`)
-				this.secondaryText = null
+				this.variants = this.paragraph[0].split(" ").map(py => py + " ")
+				this.paragraph = this.paragraph[1]
 			}
-			this.paragraph = this.paragraph[0]
-		}
 
-		// Break paragraph up into words.
-		this.paragraph = this.paragraph.split(" ").map((word, index, paragraph) => {
-			if (!spacesAndPunctuation) word = word.toLowerCase()
-			return word + (index < paragraph.length - 1 ? " " : "")
-		})
+			// Grab secondary text, if any.
+			else if (hasSecondaryText && Array.isArray(this.paragraph))
+			{
+				this.secondaryText = this.paragraph[1].split(" ")
+				if (this.secondaryText.length != this.paragraph[0].split(" ").length)
+				{
+					console.log(`Secondary text for Poet is not the same word count as primary text for ${wordlists[currentGameLanguage].language_name} language.`)
+					this.secondaryText = null
+				}
+				this.paragraph = this.paragraph[0]
+			}
+
+			// Break paragraph up into words.
+			this.paragraph = this.paragraph.split(" ").map((word, index, paragraph) => {
+				if (!spacesAndPunctuation) word = word.toLowerCase()
+				return word + (index < paragraph.length - 1 ? " " : "")
+			})
+		}
 
 		// Generate default word variants.
 		new Promise(async complete => {
@@ -93,6 +106,11 @@ export class Poet extends Entity
 			// Simplified Chinese requires some post variant generation treatment.
 			else if (isGameSimplifiedChinese)
 			{
+				if (customPoet)
+				{
+					complete()
+					return
+				}
 				this.variants = this.variants.map(py => {
 					let alphabetsOnly = py.replace(/[^a-z]+/g, "")
 					let variants = [{

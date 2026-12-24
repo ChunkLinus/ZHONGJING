@@ -10,49 +10,41 @@ export class MainMenuLogo extends Node
 			.setWidth("100%")
 			.setHeight("100%")
 			.setMargin(Yoga.EDGE_LEFT, scalePix(80))
-		
-		this.bottomLayer = new Node()
-			.setPositionType(Yoga.POSITION_TYPE_ABSOLUTE)
-			.setHeight("100%")
-			.setWidth("100%")
 			.setFlexDirection(Yoga.FLEX_DIRECTION_COLUMN)
 			.setJustifyContent(Yoga.JUSTIFY_CENTER)
-			.setChildOf(this)
-		
-		this.bottomLayerText = new Text()
-			.setWidth("100%")
-			.setHeight(interfaceIconsExtraLarge.height)
-			.setFont(interfaceIconsExtraLarge)
-			.setTextAlign(textAlign.center)
-			.setText(currentUILanguage == "schinese" || currentUILanguage == "tchinese" ? ">" : "-")
-			.setColor(midGray.fadeTo(0))
-			.setChildOf(this.bottomLayer)
+			.setAlignItems(Yoga.ALIGN_CENTER)
 
-		this.topLayer = new Node()
-			.setPositionType(Yoga.POSITION_TYPE_ABSOLUTE)
-			.setHeight("100%")
+		const mainFont = typeof heroTitleFontLarge !== 'undefined' && heroTitleFontLarge ? heroTitleFontLarge : grandRegular
+		const verFont = typeof typingFontSmall !== 'undefined' && typingFontSmall ? typingFontSmall : typingFont
+		const verLabel = typeof versionString === 'string' && versionString ? `v${versionString}` : 'v1.0.0'
+
+		this.titleText = new Text()
 			.setWidth("100%")
-			.setFlexDirection(Yoga.FLEX_DIRECTION_COLUMN)
-			.setJustifyContent(Yoga.JUSTIFY_CENTER)
-			.setChildOf(this)
-		
-		this.topLayerText = new Text()
-			.setWidth("100%")
-			.setHeight(interfaceIconsExtraLarge.height)
-			.setFont(interfaceIconsExtraLarge)
+			.setHeight(mainFont.height)
+			.setFont(mainFont)
 			.setTextAlign(textAlign.center)
-			.setText(".")
-			.setColor(secondColor.fadeTo(0))
-			.setChildOf(this.topLayer)
-		
+			.setText("Z H O N G J I N G")
+			.setColor(darkGray.fadeTo(0))
+			.setMargin(Yoga.EDGE_BOTTOM, scalePix(24))
+			.setChildOf(this)
+
+		this.versionText = new Text()
+			.setWidth("100%")
+			.setHeight(verFont.height)
+			.setFont(verFont)
+			.setTextAlign(textAlign.center)
+			.setText(verLabel)
+			.setColor(midGray.fadeTo(0))
+			.setChildOf(this)
+
 		this.tween = new FastTween(Easing.Linear)
 		return this
 	}
 
 	skipIntro()
 	{
-		this.bottomLayerText.setColor(midGray.fadeTo(0))
-		this.topLayerText.setColor(secondColor.fadeTo(0))
+		this.titleText.setColor(darkGray.fadeTo(0))
+		this.versionText.setColor(midGray.fadeTo(0))
 	}
 
 	startIntro()
@@ -61,8 +53,8 @@ export class MainMenuLogo extends Node
 		this.show()
 		this.setAnimating(true)
 		this.tween.easeIn([0], [1], t => {
-			this.bottomLayerText.setColor(midGray.fadeTo(t[0]))
-			this.topLayerText.setColor(secondColor.fadeTo(t[0]))
+			this.titleText.setColor(darkGray.fadeTo(t[0]))
+			this.versionText.setColor(midGray.fadeTo(t[0] * .6))
 		}, 40)
 			.then(() => this.setAnimating(false))
 	}

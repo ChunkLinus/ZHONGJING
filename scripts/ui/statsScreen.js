@@ -3,11 +3,6 @@ import { PageChangeButton } from './pageChangeButton.js'
 import { PageCounter } from './pageCounter.js'
 import { FastTween } from '../core/fastTween.js'
 import { Button } from '../core/button.js'
-import { findLeaderboard, downloadFriendLeaderboardScores } from '../core/leaderboard.js'
-import { StaticMainWeaponList } from '../data/turrets.js'
-import { StaticWeaponList } from '../data/weaponsList.js'
-
-const allWeaponsList = { ...StaticMainWeaponList, ...StaticWeaponList }
 
 export class StatsScreen extends Node
 {
@@ -85,19 +80,6 @@ export class StatsScreen extends Node
 
 		this.wpmHistory = new WPMGraph()
 			.setChildOf(this.panel)
-		
-		this.leaderboard = new Node()
-			.setWidth("100%")
-			.setHeight("50%")
-			.setFlexDirection(Yoga.FLEX_DIRECTION_COLUMN)
-			.setJustifyContent(Yoga.JUSTIFY_CENTER)
-			.setAlignItems(Yoga.ALIGN_CENTER)
-			.setChildOf(this.panel)
-			.hide()
-
-		this.entries = []
-		for (let i = 0; i < 11; i++)
-			this.entries.push(new LeaderBoardEntry(i).setChildOf(this.leaderboard))
 
 		this.buttonGroup = new Node()
 			.setWidth("100%")
@@ -131,19 +113,15 @@ export class StatsScreen extends Node
 		this.linearTween = new FastTween()
 		this.exponentialTween = new FastTween(Easing.Exponential)
 
-		// Hide leaderboard controls if Steam not enabled.
-		if (!steamEnabled)
-		{
-			this.statsModeLeft.hide()
-			this.statsModeRight.hide()
-			this.statsModeCounter.hide()
-		}
+		// Local WPM history mode only.
+		this.statsModeLeft.hide()
+		this.statsModeRight.hide()
+		this.statsModeCounter.hide()
 	}
 
-	validityCheck(increment)
+	validityCheck()
 	{
-		let nextMode = this.mode + increment
-		return nextMode >= 0 && nextMode < 2
+		return false
 	}
 
 	modeChange(increment = 0)
@@ -157,60 +135,13 @@ export class StatsScreen extends Node
 
 	refresh(turret)
 	{
-		// const turret = turret
 		this.title.setText(localize("stats_title", turret.name))
-		if (!steamEnabled) this.statsModeCounter.refresh(this.mode, 2)
+		this.statsModeCounter.refresh(this.mode, 1)
 		this.statsModeLeft.refresh()
 		this.statsModeRight.refresh()
-
-		switch(this.mode)
-		{
-			case 0:
-				this.statsModeText.setText(localize("wpm_history_text"))
-				this.wpmHistory.refresh(turret)
-				this.leaderboard.hide()
-				this.wpmHistory.show()
-				break
-
-			case 1:
-				this.leaderboard.show()
-				this.wpmHistory.hide()
-				this.statsModeText.setText(localize("leaderboards_text"))
-				this.entries.forEach(entry => entry.clear())
-				this.asyncRefresh(turret, this.mode)
-				break
-		}
-
-		ui.calculateLayout()
-	}
-
-	async asyncRefresh(turret, mode)
-	{
-		const leaderboard = await findLeaderboard(turret.weapon.name)
-		const downloadedEntries = await downloadFriendLeaderboardScores(leaderboard)
-		
-		// If player has switched away from leaderboard mode, abort.
-		if (this.mode != mode) return
-
-		for (let index = 0; index < this.entries.length; index++) {
-			// Skip header row
-			if (index == 0)
-				continue
-
-			const entry = this.entries[index];
-			const downloadedIndex = index - 1;
-			if (downloadedIndex < downloadedEntries.length)
-			{
-				const entryData = downloadedEntries[downloadedIndex]
-				entry.rank.setText(entryData.globalRank.toString())
-				entry.name.setText(entryData.name)
-				entry.weapon.setText(entryData.data.favoriteWeapon in allWeaponsList ? allWeaponsList[entryData.data.favoriteWeapon].getName() : "")
-				entry.time.setText(timeToString(entryData.data.time))
-				entry.difficulty.setText(entryData.data.difficulty > 0 ? localize("omen_text", entryData.data.difficulty) : localize("no_omen_text"))
-				entry.score.setText(entryData.score.toString())
-			}
-			else entry.clear()
-		}
+		this.statsModeText.setText(localize("wpm_history_text"))
+		this.wpmHistory.refresh(turret)
+		this.wpmHistory.show()
 		ui.calculateLayout()
 	}
 
@@ -297,79 +228,6 @@ class WPMHistoryLegend extends Node
 	}
 }
 
-class LeaderBoardEntry extends Node
-{
-	constructor(index)
-	{
-		let isOdd = index % 2 > 0
-		super()
-			.setRenderMode(renderMode.color)
-			.setTexture(isOdd ? midGray.fadeTo(.2) : null)
-			.setFlexDirection(Yoga.FLEX_DIRECTION_ROW)
-			.setWidth("100%")
-			.setHeight("10%")
-			.setPadding(Yoga.EDGE_HORIZONTAL, "2%")
-			.setAlignItems(Yoga.ALIGN_CENTER)
-
-		this.rank = new Text()
-			.setFont(regularFontUI())
-			.setText(index == 0 ? localize("rank_txt") : "")
-			.setColor(midGray)
-			.setWidth("10%")
-			.setChildOf(this)
-
-		this.name = new Text()
-			.setFont(regularFontUI())
-			.setText(index == 0 ? localize("name_txt") : "")
-			.setColor(midGray)
-			.setWidth("30%")
-			.setChildOf(this)
-
-		this.weapon = new Text()
-			.setFont(regularFontUI())
-			.setText(index == 0 ? localize("top_weapon_txt") : "")
-			.setColor(midGray)
-			.setWidth("20%")
-			.setChildOf(this)
-		
-		this.time = new Text()
-			.setFont(regularFontUI())
-			.setText(index == 0 ? localize("time_txt") : "")
-			.setColor(midGray)
-			.setWidth("15%")
-			.setChildOf(this)
-		
-		this.difficulty = new Text()
-			.setFont(regularFontUI())
-			.setText(index == 0 ? localize("difficulty_txt") : "")
-			.setColor(midGray)
-			.setWidth("15%")
-			.setChildOf(this)
-
-		 this.score = new Text()
-			.setFont(regularFontUI())
-			.setText(index == 0 ? localize("score_txt") : "")
-			.setColor(midGray)
-			.setWidth("10%")
-			.setChildOf(this)
-		
-		this.index = index
-	}
-
-	clear()
-	{
-		if (this.index > 0)
-		{
-			this.rank.setText("")
-			this.name.setText("")
-			this.weapon.setText("")
-			this.time.setText("")
-			this.difficulty.setText("")
-			this.score.setText("")
-		}
-	}
-}
-
 class BackButton extends Button
 {
 	constructor(parent)
@@ -403,9 +261,6 @@ class BackButton extends Button
 	{
 		this.setTexture(midGray)
 	}
-
-	pressShoulderButtonLeftStart() { if (!steamEnabled) this.parent.modeChange(-1) }
-	pressShoulderButtonRightStart() { if (!steamEnabled) this.parent.modeChange(1) }
 
 	pressMouseLeftStart() { this.activate() }
 	pressButtonBottomStart() { this.activate() }

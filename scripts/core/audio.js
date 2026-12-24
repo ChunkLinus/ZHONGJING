@@ -40,17 +40,17 @@ export class Audio {
     getBgmVolume() { return this.enabled ? this.bgmMixer.volume : 0 }
     setBgmVolume(volume) {
         if (this.enabled)
-            this.bgmMixer.volume = volume
+            this.bgmMixer.volume = Math.max(0, Math.min(1, volume))
     }
     getSfxVolume() { return this.enabled ? this.sfxMixer.volume : 0 }
     setSfxVolume(volume) {
         if (this.enabled)
-            this.sfxMixer.volume = volume
+            this.sfxMixer.volume = Math.max(0, Math.min(1, volume))
     }
     getInGameVolume() { return this.enabled ? this.ingameMixer.volume : 0 }
     setInGameVolume(volume) {
         if (this.enabled)
-            this.ingameMixer.volume = volume
+            this.ingameMixer.volume = Math.max(0, Math.min(1, volume))
     }
 
     fadeInGameVolume(target)

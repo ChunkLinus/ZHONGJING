@@ -7,6 +7,7 @@ import { Impact } from '../effects/impact.js'
 import { Debris } from '../effects/debris.js'
 import { getKeyCode, getRandomChar } from '../data/cyrillicQwertyConversion.js'
 import { QwertyToZhuyin } from '../data/zhuyin.js'
+import { calcBossHealth } from './bossUtilities.js'
 
 // Gemini constants.
 const radius = 50
@@ -161,14 +162,14 @@ class GeminiHalf extends Enemy
 	reset(isLeft, parent)
 	{
 		// Superclass reset.
-		super.reset()
+		super.reset(0, true, false)
 		
 		// Declare vars.
 		this.isLeft = isLeft
 		this.parent = parent
 		this.healingTimer = 0
 		this.bobbingMotionX = 0
-		this.setHealth(Math.max(5000, Math.ceil((totalDamage * 90000) / timeElapsed)))
+		this.setHealth(calcBossHealth(5000, 90000))
 
 		// Initial position.
 		Matter.Body.setPosition(this.body, { x: screenCenter.x + (isLeft ? -this.radius : this.radius), y: -this.radius })
@@ -315,6 +316,10 @@ class Tendrils extends Entity
 	{
 		// Declare vars.
 		this.parent = parent
+		this.bulbSize = scalePix(tendrilBulbSize)
+		this.formedBulbSize = scalePix(tendrilFormedBulbSize)
+		this.progressBarRadius = scalePix(tendrilProgressBarRadius)
+		this.velocity = { x: 0, y: scalePix(.4) }
 		this.formed = false
 		this.keyHeld = false
 		this.bulbPosition = { x: screenCenter.x, y: Surface.Screen.height * .26 }
@@ -374,7 +379,8 @@ class Tendrils extends Entity
 				}
 
 				// If tendril still too far from destination...
-				if (distanceBetween(tendril[0], this.bulbPosition) > tendrilMovementSpeed)
+				const scaledTendrilSpeed = scalePix(tendrilMovementSpeed)
+				if (distanceBetween(tendril[0], this.bulbPosition) > scaledTendrilSpeed)
 				{
 					// Get angle to nearest enemy.
 					let direction = Vector.sub(this.bulbPosition, tendril[0])
@@ -394,7 +400,7 @@ class Tendrils extends Entity
 								x: Math.cos(tendril[1]),
 								y: Math.sin(tendril[1])
 							},
-							tendrilMovementSpeed
+							scaledTendrilSpeed
 						),
 						tendril[0]
 					)
@@ -472,7 +478,7 @@ class Tendrils extends Entity
 					Surface.Screen,
 					tendril[0].x,
 					tendril[0].y,
-					scalePix(this.bulbSize),
+					this.bulbSize,
 					midGray
 				)
 			}

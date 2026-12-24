@@ -13,7 +13,6 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 	// Collection of alphabet characters.
 	global.alphabets = Array.from("abcdefghijklmnopqrstuvwxyz")
 	// --- 【通用模组引擎：外部词库加载与解析器】 ---
-	global.moduleDatabase = {}; // <--- 新增：多模块全局矩阵
 
 	global.parseClozeDictionary = function(rawArray) {
 		let parsedDict = [];
@@ -44,6 +43,7 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 			matches.forEach((targetMatch, targetIndex) => {
 				// 净化作答词：剔除标点符号，防止拼音库因顿号/逗号报错或无法消除
 				let cleanAnswer = targetMatch.rawText.replace(punctuationRegex, "");
+				if (!/^[\u3400-\u9fff]+$/.test(cleanAnswer)) return;
 				if (!cleanAnswer || cleanAnswer.length === 0) return;
 
 				// 构建题目字符串：使用切片流式拼接，彻底消除 string.replace 重复词覆盖 Bug
@@ -57,7 +57,7 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 						// 当前考点挖空
 						questionParts.push("[____]");
 					} else {
-						// 其余考点还原为正常经文（剥离大括号）
+						// 其余考点还原为正常原文（剥离大括号）
 						questionParts.push(m.rawText);
 					}
 					lastIndex = m.endIndex;
@@ -72,44 +72,81 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 
 		return parsedDict;
 	};
-	// --- 【伤寒论 3.0：全自动雷达扫描引擎】 ---
+	// --- 【ZHONGJING：内置与用户题库双目录扫描引擎】 ---
+	global.BUNDLED_MODS_DIR = "@/mods/";
+	global.USER_MODS_DIR = "~/mods/";
 	global.availableModules = []; 
 	global.moduleDatabase = {};  
 
-	global.loadExternalDictionary = async function() {
-		global.availableModules = [];
-		let modsPath = "@/mods/";
+	global.MOD_DISPLAY_NAMES = {
+		"shl_taiyang_1": "太阳病·上篇",
+		"shl_taiyang_2": "太阳病·中篇",
+		"shl_taiyang_3": "太阳病·下篇",
+		"shl_yangming":  "阳明病篇",
+		"shl_shaoyang":  "少阳病篇",
+		"shl_taiyin":    "太阴病篇",
+		"shl_shaoyin":   "少阴病篇",
+		"shl_jueyin":    "厥阴病篇",
+		"shl_huoluan":   "霍乱与差后篇"
+	};
 
-		try {
-			// 启动底层物理探针，遍历 mods 目录下的所有文件
-			let modsFolder = await DirectoryStream.fromURL(modsPath);
-			
-			while (true) {
-				let file = modsFolder.next();
-				if (file.done) break; // 扫描完毕，退出循环
-
-				// 过滤器：仅捕获 .json 后缀的数据包
-				if (file.value.extension === ".json") {
-					let content = await File.load(file.value.fullPath);
-					let rawArray = JSON.parse(content);
-					
-					// 剥离后缀，使用纯文件名作为 UI 显示文本和模块 ID
-					let modName = file.value.fileName.split(".")[0];
-					
-					// 将解析结果注入矩阵
-					global.moduleDatabase[modName] = global.parseClozeDictionary(rawArray);
-					
-					// 动态向 UI 注册新按键
-					global.availableModules.push({
-						lang: modName,
-						text: modName,
-					});
-					console.log(`【雷达扫描】自动捕获并挂载模组: ${modName}`);
-				}
+	global.ensureUserModsDirectory = function() {
+		if (typeof isOozaru !== "undefined" && isOozaru) return false;
+		if (typeof FS === "undefined" || typeof FS.directoryExists !== "function") return false;
+		if (!FS.directoryExists(global.USER_MODS_DIR)) {
+			try {
+				FS.createDirectory(global.USER_MODS_DIR);
+			} catch (error) {
+				console.log(`无法创建用户题库目录 ${global.USER_MODS_DIR}: ${error}`);
+				return false;
 			}
-		} catch (e) {
-			console.log(`【战术预警】物理目录 ${modsPath} 寻址失败或尚未创建。`);
 		}
+		return true;
+	};
+
+	global.loadExternalDictionary = async function() {
+        // Build a fresh snapshot across bundled @/mods/ and writable ~/mods/ (user files override same ID).
+        const modules = {}
+        const availableMap = new Map()
+        const directories = [global.BUNDLED_MODS_DIR]
+        if (global.ensureUserModsDirectory()) directories.push(global.USER_MODS_DIR)
+
+        for (const directory of directories) {
+            try {
+                const folder = await DirectoryStream.fromURL(directory)
+                // Do not explicitly dispose exhausted streams in this neoSphere build.
+                while (true) {
+                    const file = folder.next()
+                    if (file.done) break
+                    if (file.value.extension.toLowerCase() !== ".json") continue
+                    try {
+                        const raw = JSON.parse(await File.load(file.value.fullPath))
+                        const dictionary = parseClozeDictionary(raw)
+                        if (!dictionary.length) throw new Error("没有有效的 {考点}")
+                        const id = file.value.fileName.replace(/\.json$/i, "")
+                        modules[id] = dictionary
+                        availableMap.set(id, { lang: id, text: MOD_DISPLAY_NAMES[id] || id })
+                    } catch (error) {
+                        console.log(`跳过题库 ${file.value.fileName}: ${error}`)
+                    }
+                }
+            } catch (error) {
+                console.log(`无法读取题库目录 ${directory}: ${error}`)
+            }
+        }
+        global.moduleDatabase = modules
+        global.availableModules = Array.from(availableMap.values())
+
+		// 内置默认章节排序，其余自定义文件按名称排序
+		const orderKeys = Object.keys(global.MOD_DISPLAY_NAMES);
+		global.availableModules.sort((a, b) => {
+			let idxA = orderKeys.indexOf(a.lang);
+			let idxB = orderKeys.indexOf(b.lang);
+			if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+			if (idxA !== -1) return -1;
+			if (idxB !== -1) return 1;
+			return a.lang.localeCompare(b.lang);
+		});
 
 		// 绝对防御机制（防崩兜底）
 		if (global.availableModules.length === 0) {
@@ -306,7 +343,7 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 		"着手": [["zhuo"], ["shou"]],
 		"萝卜": [["luo"], ["bo"]],
 
-		// --- 【仲景特异字词异读白名单：经典经文发音校准】 ---
+		// --- 【古籍与专有名词多音异读白名单】 ---
 		"恶寒": [["wu", "e"], ["han"]],
 		"恶风": [["wu", "e"], ["feng"]],
 		"必恶寒": [["bi"], ["wu", "e"], ["han"]],
@@ -373,7 +410,27 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 		"解": ["jie", "xie"],
 		"干": ["gan"],
 		"行": ["xing", "hang"],
-		"少": ["shao"]
+		"少": ["shao"],
+		"术": ["zhu", "shu"],
+		"裈": ["kun"],
+		"饮": ["yin"],
+		"脉": ["mai", "mo"],
+		"衄": ["nv", "nu"],
+		"咽": ["yan", "ye"],
+		"哕": ["yue", "hui"],
+		"晡": ["bu"],
+		"谵": ["zhan"],
+		"眩": ["xuan"],
+		"厥": ["jue"],
+		"薤": ["xie"],
+		"芒": ["mang"],
+		"朴": ["po", "pu"],
+		"芍": ["shao", "que"],
+		"炮": ["pao"],
+		"滑": ["hua"],
+		"溏": ["tang"],
+		"溺": ["niao", "ni"],
+		"躁": ["zao"]
 	};
 
 	// ISO Language code converter.
@@ -503,30 +560,58 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 		// If Omen 2.
 		if (omenLevel >= 2) length++
 
+		const objType = object && typeof object.getType === "function" ? object.getType() : null
+		const useCloze = !menu && !forceWord && (
+			objType === null ||
+			(typeof type !== "undefined" && (objType === type.enemy || objType === type.recticle))
+		)
+
 		// Get word.
-		// 【伤寒论核心：算力降维。将死亡循环上限从 1000 次强行压制到 30 次】
+		// 限制去重采样尝试上限，避免小题库死循环
 		const maxAttempts = 30; 
-		if (!forceWord)
+		if (forceWord)
+		{
+			object.word = String(forceWord);
+			object.clozeQuestion = null;
+			object.clozeOriginal = null;
+			object.secondaryText = null;
+		}
+		else
 		{
 			let attempts = 0
 			
-			let currentModuleId = currentGameLanguage || "shanghan";
+			let currentModuleId = currentGameLanguage || "shl_taiyang_1";
 			let dict = global.moduleDatabase[currentModuleId];
 
 			if (!dict || dict.length === 0) {
-				dict = global.moduleDatabase["shanghan"];
+				let firstKey = Object.keys(global.moduleDatabase).find(k => global.moduleDatabase[k] && global.moduleDatabase[k].length > 0);
+				dict = firstKey ? global.moduleDatabase[firstKey] : null;
+			}
+			if (!dict || dict.length === 0) {
+				dict = [{ answer: "测试", question: "请检查题库[____]。", original: "请检查题库{测试}。" }];
+			}
+
+			let samplePool = dict;
+			if (!useCloze) {
+				const shortPool = dict.filter(entry => entry.answer && entry.answer.length <= 3);
+				if (shortPool.length > 0) samplePool = shortPool;
 			}
 
 			do {
-				let sample = Random.sample(dict)
+				let sample = Random.sample(samplePool)
 				object.word = sample.answer
-				object.shanghanQuestion = sample.question
-				object.shanghanOriginal = sample.original || ("{" + sample.answer + "}")
+				if (useCloze) {
+					object.clozeQuestion = sample.question
+					object.clozeOriginal = sample.original || ("{" + sample.answer + "}")
+				} else {
+					object.clozeQuestion = null
+					object.clozeOriginal = null
+				}
 			}
 			while (
 				// 【防堵塞机制】：只有当物理题库里的词汇量 > 20 时，才执行严格的去重检测。
 				// 如果是测试用的小题库，直接放行，允许屏幕上出现重复的怪物或背景词。
-				dict.length > 20 &&
+				samplePool.length > 20 &&
 				anyPartialMatches(object.word.toLowerCase(), currentWords)
 				&& (attempts++ < maxAttempts)
 			)
@@ -534,8 +619,8 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 			object.secondaryText = null
 		}
 		// Create word surfaces for rendering partially matched East Asian characters.
-		// 【管线清洗】：题库经文直接走 enemy.js 原生绘制管线，无需分配经文 Surface，彻底消除内存与贴图浪费
-		if (isEastAsianPrimaryDisplay && !object.shanghanQuestion)
+		// 挖空句子直接走文本绘制管线，仅非挖空短词分配 Surface
+		if (isEastAsianPrimaryDisplay && !object.clozeQuestion && typeof Surface !== "undefined")
 			object.wordSurface = createWordSurface(object.word, menu ? titleEastAsian : regularEastAsianLarge)
 		else
 			object.wordSurface = null
@@ -572,6 +657,18 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 	// Generate possible word variants.
 	global.generateVariants = function(word)
 	{
+		if (typeof word !== "string" || word.length === 0)
+			return [{ word: "", increments: [] }]
+
+		if (/^[a-z]+$/i.test(word))
+		{
+			const normalized = word.toLowerCase()
+			return [{
+				word: normalized,
+				increments: Array(normalized.length).fill(1)
+			}]
+		}
+
 		if (isGameKorean)
 			return generateKoreanVariants(word)
 		
@@ -781,6 +878,133 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 		return results;
 	};
 
+	function expandPinyinTolerances(variants)
+	{
+		return variants.reduce((result, variant) => {
+			let differentTypings = [variant];
+
+			// Allow all "v"s to be typed with "u".
+			while (differentTypings[differentTypings.length - 1].word.includes("v"))
+			{
+				let current = differentTypings[differentTypings.length - 1];
+				differentTypings.push({ word: current.word.replace("v", "u"), increments: current.increments });
+			}
+			
+			// Allow "u"s in certain combinations to be typed with "v".
+			["ju", "qu", "xu", "yu"].forEach(exception => {
+				while (differentTypings[differentTypings.length - 1].word.includes(exception))
+				{
+					let current = differentTypings[differentTypings.length - 1];
+					differentTypings.push({ word: current.word.replace(exception, exception.replace("u", "v")), increments: current.increments });
+				}
+			});
+			return result.concat(differentTypings);
+		}, []);
+	}
+
+	global.formatDisplayedPinyin = function(variantString, variants)
+	{
+		if (!variantString) return ""
+		const variantObj = Array.isArray(variants)
+			? (variants.find(variant => variant.word == variantString) || variants[0])
+			: null
+		if (!variantObj || !Array.isArray(variantObj.increments))
+			return variantString
+		let displayedPinyin = variantString
+		let characterCount = 0
+		for (let i = 0; i < variantObj.increments.length - 1; i++)
+		{
+			let v = variantObj.increments[i]
+			characterCount += v
+			displayedPinyin = displayedPinyin.slice(0, characterCount + i) + " " + displayedPinyin.slice(characterCount + i)
+		}
+		return displayedPinyin
+	}
+
+	global.buildClozePoetParagraph = function(moduleId)
+	{
+		let dict = global.moduleDatabase && global.moduleDatabase[moduleId];
+		if (!dict || dict.length === 0) {
+			let firstKey = global.moduleDatabase ? Object.keys(global.moduleDatabase).find(k => global.moduleDatabase[k] && global.moduleDatabase[k].length > 0) : null;
+			dict = firstKey ? global.moduleDatabase[firstKey] : null;
+		}
+		if (!dict || dict.length === 0) return null;
+
+		const seen = new Set();
+		const sentences = [];
+		for (const entry of dict) {
+			const clean = String(entry.original || entry.answer || "").replace(/[{}]/g, "");
+			if (clean && !seen.has(clean)) {
+				seen.add(clean);
+				sentences.push(clean);
+			}
+		}
+		if (sentences.length === 0) return null;
+
+		const picked = [];
+		const pool = [...sentences];
+		let hanziCount = 0;
+		while (pool.length > 0 && hanziCount < 28) {
+			const idx = Random.discrete(0, pool.length - 1);
+			const sentence = pool.splice(idx, 1)[0];
+			const count = (sentence.match(/[\u3400-\u9fff]/g) || []).length;
+			if (picked.length > 0 && hanziCount + count > 55) break;
+			picked.push(sentence);
+			hanziCount += count;
+		}
+
+		const combined = picked.join("");
+		const tokens = [];
+		for (const ch of combined) {
+			if (/[\u3400-\u9fff]/.test(ch)) {
+				tokens.push({ hanzi: ch, origPunct: "", asciiPunct: "" });
+			} else if (tokens.length > 0 && !/\s/.test(ch)) {
+				tokens[tokens.length - 1].origPunct += ch;
+				if (ch in chinesePunctuation && chinesePunctuation[ch] !== "·") {
+					tokens[tokens.length - 1].asciiPunct += chinesePunctuation[ch];
+				}
+			}
+		}
+		if (tokens.length === 0) return null;
+
+		const cleanChars = tokens.map(t => t.hanzi).join("");
+		const rawPinyin = pinyin.pinyin(cleanChars, {
+			style: pinyin.STYLE_NORMAL,
+			segment: "segmentit",
+			heteronym: false
+		});
+
+		const paragraph = [];
+		const variants = [];
+		for (let i = 0; i < tokens.length; i++) {
+			const token = tokens[i];
+			const isLast = i === tokens.length - 1;
+			const trailingSpace = isLast ? "" : " ";
+			paragraph.push(token.hanzi + token.origPunct + trailingSpace);
+
+			const basePinyins = (rawPinyin[i] && Array.isArray(rawPinyin[i])) ? rawPinyin[i] : [];
+			let candidates = [];
+			if (token.hanzi in tcmCharHeteronyms) {
+				candidates = [...tcmCharHeteronyms[token.hanzi]];
+				basePinyins.forEach(p => { if (!candidates.includes(p)) candidates.push(p); });
+			} else {
+				candidates = [...basePinyins];
+			}
+			const validPinyins = [...new Set(candidates.filter(p => typeof p === "string" && /^[a-z]+$/.test(p)))];
+			if (validPinyins.length === 0) return null;
+
+			const suffix = token.asciiPunct + trailingSpace;
+			const suffixIncrements = Array(suffix.length).fill(1);
+			const tokenVariants = validPinyins.map(py => ({
+				word: py + suffix,
+				increments: [py.length, ...suffixIncrements]
+			}));
+			variants.push(expandPinyinTolerances(tokenVariants));
+		}
+
+		return { paragraph, variants };
+	}
+
 	global.generateSChineseVariants = function(chinese)
 	{
 		// 1. 获取拼音矩阵（每个字对应包含 1 个或多个合法拼音的数组）
@@ -817,26 +1041,7 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 		let variants = generateCartesianVariants(pinyinMatrix);
 
 		// 3. 容错转换：'v' 与 'u' 互换，'ju'/'qu'/'xu'/'yu' 兼容
-		variants = variants.reduce((result, variant) => {
-			let differentTypings = [variant];
-
-			// Allow all "v"s to be typed with "u".
-			while (differentTypings[differentTypings.length - 1].word.includes("v"))
-			{
-				let current = differentTypings[differentTypings.length - 1];
-				differentTypings.push({ word: current.word.replace("v", "u"), increments: current.increments });
-			}
-			
-			// Allow "u"s in certain combinations to be typed with "v".
-			["ju", "qu", "xu", "yu"].forEach(exception => {
-				while (differentTypings[differentTypings.length - 1].word.includes(exception))
-				{
-					let current = differentTypings[differentTypings.length - 1];
-					differentTypings.push({ word: current.word.replace(exception, exception.replace("u", "v")), increments: current.increments });
-				}
-			});
-			return result.concat(differentTypings);
-		}, []);
+		variants = expandPinyinTolerances(variants);
 
 		// 4. 双拼兼容（如果玩家开启了双拼）
 		return allowDoublePinyin != null ? 
@@ -848,8 +1053,12 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 	{
 		let cypherString
 		let attempts = 0
-		let randomWord = Random.sample(getWordsOfLength(length))
-		do { cypherString = shuffle(hasSecondaryText ? randomWord[0] : randomWord) }
+		const pool = getWordsOfLength(length)
+		do {
+			const randomWord = Random.sample(pool)
+			const baseWord = Array.isArray(randomWord) ? randomWord[0] : randomWord
+			cypherString = shuffle(String(baseWord).replace(/[^a-z]/gi, "").toLowerCase())
+		}
 		while (
 			checkForPartialMatch ?
 			(
@@ -946,231 +1155,7 @@ import { ZhuyinWordConverter, ZhuyinCharConverter, ZhuyinToQwerty } from '../dat
 	{
 		let result = ""
 		for (const glyph of quicktime)
-		{
-			//If using Steam Input, get button origin.
-			if (steamEnabled)
-			{
-				let glyphOrigin = control.getSteamButtonOrigin(glyph)
-				if (glyphOrigin)
-				{
-					switch (glyphOrigin)
-					{
-						// Directional buttons.
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_DPad_North:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_DPad_North:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_DPad_North:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_DPad_North:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_DPad_North:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_DPad_North:
-							result += ''
-							break
-						
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_DPad_South:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_DPad_South:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_DPad_South:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_DPad_South:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_DPad_South:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_DPad_South:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_DPad_West:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_DPad_West:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_DPad_West:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_DPad_West:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_DPad_West:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_DPad_West:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_DPad_East:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_DPad_East:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_DPad_East:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_DPad_East:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_DPad_East:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_DPad_East:
-							result += ''
-							break
-
-						// Action buttons.
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_X:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_X:
-							result += ''
-							break
-							
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_Circle:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_Circle:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_Triangle:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_Triangle:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_Square:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_Square:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_A:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_A:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_A:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_A:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_A:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_B:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_B:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_B:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_B:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_B:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_X:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_X:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_X:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_X:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_X:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_Y:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_Y:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_Y:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_Y:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_Y:
-							result += ''
-							break
-						
-						// Shoulder buttons.
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_LeftBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_LeftBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_L1:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_LeftBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_LeftBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_LeftBumper:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_LeftBumper:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_RightBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_RightBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_R1:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_RightBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_RightBumper:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_RightBumper:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_RightBumper:
-							result += ''
-							break
-						
-						// Triggers.
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_LeftTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_LeftTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_LeftTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_LeftTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_L2_SoftPull:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_L2:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_LeftTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_LeftTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_LeftTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_LeftTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_LeftTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_LeftTrigger_Click:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_LeftTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_LeftTrigger_Click:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_RightTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_RightTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_RightTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_RightTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_R2_SoftPull:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_R2:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_RightTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_RightTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_RightTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_RightTrigger_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_RightTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_RightTrigger_Click:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_RightTrigger_Pull:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_RightTrigger_Click:
-							result += ''
-							break
-						
-						// Analog Sticks.
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_LeftStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_LeftStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_L3:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_PS4_RightStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_PS5_RightStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_SteamDeck_R3:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_LeftStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_LeftStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_LeftStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_LeftStick_Click:
-							result += ''
-							break
-
-						case EInputActionOrigin.k_EInputActionOrigin_SteamController_RightPad_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBoxOne_RightStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_XBox360_RightStick_Click:
-						case EInputActionOrigin.k_EInputActionOrigin_Switch_RightStick_Click:
-							result += ''
-							break
-						
-						// In-case no matches at all.
-						default:
-							result += ''
-							break
-					}
-				}
-				else
-					result += getXboxGlyph(glyph)
-			}
-
-			// Else, use Xbox default.
-			else
-				result += getXboxGlyph(glyph)
-		}
+			result += getXboxGlyph(glyph)
 		return result
 	}
 
@@ -1270,7 +1255,7 @@ function getWordsOfLength(length)
 	else if (length > 9) {
 		length = 9
 	}
-	let wordlist = wordlists[currentGameLanguage] || wordlists.english
+	let wordlist = (typeof wordlists !== "undefined" && (wordlists[currentGameLanguage] || wordlists.english)) || { "4": ["abcd"], "5": ["abcde"] }
 	while (length >= 4)
 	{
 		let wordsOfLength = wordlist[length.toString()]

@@ -17,16 +17,6 @@ export const augmentCategories = [
 	"augment_category_heat",
 	"augment_category_kinetic"
 ]
-export const augmentSteamStatNames = [
-	"MainWeaponCodex",
-	"DronesCodex",
-	"TurretCodex",
-	"DOTCodex",
-	"RemoteCodex",
-	"ElectricCodex",
-	"HeatCodex",
-	"KineticCodex"
-]
 export const augmentsList = function()
 {
 	return [

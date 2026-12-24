@@ -11,7 +11,7 @@ export class OptionsFullscreen extends OptionsToggle
 
 	refresh()
 	{
-		const forceFullScreen = steamEnabled && ISteamUtils.IsSteamRunningOnSteamDeck() || isSmallScreen()
+		const forceFullScreen = isSmallScreen()
 		this.varCount.setText(
 			forceFullScreen ?
 				localize("on_text") :

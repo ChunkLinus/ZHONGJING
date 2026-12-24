@@ -75,6 +75,7 @@ export class HUDTop extends Node
 
 	startIntro()
 	{
+		this.countdownMax = missionCountdown / 60 * 1000
 		this.active = true
 		this.countDownPlayed = 10
 		return this.tween.easeOut([this.animYOffset], [0], t => this.animYOffset = t[0], 30)

@@ -1,9 +1,5 @@
 import { Node, Yoga, Tween, Easing } from 'sphere-runtime'
 import { MainMenuButton } from './mainMenuButtons.js'
-import { WishlistButton } from './wishlistButton.js'
-import { DiscordButton } from './discordButton.js'
-import { WikiButton } from './wikiButton.js'
-import { SteamWorkshopMenuButton } from './steamWorkshopMenuButton.js'
 
 export class MainMenuLeft extends Node
 {
@@ -38,32 +34,7 @@ export class MainMenuLeft extends Node
 					.setChildOf(this)
 			)
 		}
-
-		// Push wishlist button if demo and steam build.
-		if (demo) 
-			this.main_menu_buttons.push(
-				new WishlistButton()
-					.setChildOf(this)
-			)
 		
-		else if (steamEnabled)
-			this.main_menu_buttons.push(
-				new SteamWorkshopMenuButton()
-					.setChildOf(this)
-			)
-		
-		// Wiki button.
-		this.main_menu_buttons.push(
-			new WikiButton()
-				.setChildOf(this)
-		)
-		
-		// Discord button.
-		this.main_menu_buttons.push(
-			new DiscordButton()
-				.setChildOf(this)
-		)
-
 		// Set controller focus changes.
 		this.main_menu_buttons[0].setDefault()
 		for (let i = 1; i < this.main_menu_buttons.length; i++)

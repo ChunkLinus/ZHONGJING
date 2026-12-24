@@ -1,7 +1,7 @@
 import { Yoga, Node, Text } from 'sphere-runtime'
 import { Button } from '../core/button.js'
 import { saveGame } from '../core/loader.js'
-import { augmentsList, augmentCategories, augmentSteamStatNames } from '../data/augmentsList.js'
+import { augmentsList, augmentCategories } from '../data/augmentsList.js'
 import { PageChangeButton } from './pageChangeButton.js'
 import { PageCounter } from './pageCounter.js'
 
@@ -431,21 +431,6 @@ class MainMenuAugmentButton extends Button
 					save.coins -= this.parent.augmentCost
 					save.augments[this.parent.augmentName] = save.augments[this.parent.augmentName] || 0
 					save.augments[this.parent.augmentName] += 1
-
-					// Update Steam stats.
-					if (steamEnabled)
-					{
-						let augments = augmentsList()
-						let codexCompletion = 0
-						for (let i = this.parent.page * 6; i < this.parent.page * 6 + 6; i++)
-						{
-							let augment = augments[i]
-							if (augment.name in save.augments && save.augments[augment.name] == augment.cost.length)
-								codexCompletion++
-						}
-						ISteamUserStats.SetStatInt32(augmentSteamStatNames[this.parent.page], codexCompletion)
-						ISteamUserStats.StoreStats()
-					}
 				}
 				saveGame()
 				this.parent.parent.refresh()

@@ -179,6 +179,7 @@ class OmenSelectPanel extends Node
 		
 		this.omenSelectDesc = new Text()
 			.setWidth("100%")
+			.setEastAsian(isUIEastAsian)
 			.setMargin(Yoga.EDGE_TOP, "3%")
 			.setMargin(Yoga.EDGE_BOTTOM, ".5%")
 			.setFont(regularFontUI())
@@ -460,8 +461,6 @@ class ConfirmButton extends Button
 							ui.main_menu.hide()
 							missionMode = this.parent.panel.isMissionMode
 							selectedTurret = this.parent.panel.turret.weapon
-							if (steamEnabled)
-								ISteamFriends.SetRichPresence("ClassName", this.parent.panel.turret.weapon.name)
 							startGame(this.parent.panel.currentOmen)
 						})
 				})

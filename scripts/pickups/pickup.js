@@ -45,7 +45,8 @@ export class Pickup extends Task
 
 		this.refreshWord()
 		this.position = Vector.create(x, y)
-		this.setTimer(this.timer)
+		if (!this.baseTimer) this.baseTimer = this.timer
+		this.setTimer(this.baseTimer)
 		this.start()
 	}
 
@@ -77,7 +78,7 @@ export class Pickup extends Task
 
 	on_update()
 	{
-		if (!isPaused())
+		if (!isPaused() && !(this.numMatchingLetters > 0 || this.numMatchingQuicktimeSymbols > 0))
 			if (--this.currentProgress <= 0)
 				this.expire()
 

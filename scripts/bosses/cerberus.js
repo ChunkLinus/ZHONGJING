@@ -4,6 +4,7 @@ import { Enemy } from "../enemies/enemy.js"
 import { ShooterCube } from '../enemies/shooter.js'
 import { FastTween } from '../core/fastTween.js'
 import { Armor } from '../enemies/armor.js'
+import { calcBossHealth, getBossSpawnPosition } from './bossUtilities.js'
 
 export class Cerberus extends Entity
 {
@@ -23,8 +24,10 @@ export class Cerberus extends Entity
 	{
 		// Setup variables.
 		super.reset()
+		this.speed = scalePix(4)
+		this.radius = scalePix(120)
 		this.velocity = Vector.create(0, 0)
-		this.position = Vector.create(Random.sample([0, Surface.Screen.width], Random.uniform(screenCenter.y, Surface.Screen.height / 2)))
+		this.position = getBossSpawnPosition()
 		this.rotation = Random.uniform(Math.PI, Math.PI)
 
 		// Set this to current boss.
@@ -175,9 +178,10 @@ class CerberusHead extends Enemy
 
 	reset(parent, cooldown)
 	{
-		super.reset()
+		super.reset(0, true, false)
 		this.parent = parent
-		this.setHealth(Math.max(5000, Math.ceil((totalDamage * 70000) / timeElapsed)))
+		this.maxCooldown = 900
+		this.setHealth(calcBossHealth(5000, 70000))
 		this.threshold = this.health / 4
 		this.currentThreshold = 4
 		this.currentCharge = 0
@@ -309,7 +313,7 @@ class ProjCerberusHead extends ShooterCube
 		this.damage = 80
 		let pts = []
 		for (let i = 0; i < 3; i++)
-			pts.push(Vector.rotate({ x: 25, y: 0 }, i * Math.PI * .67))
+			pts.push(Vector.rotate({ x: scalePix(25), y: 0 }, i * Math.PI * .67))
 		this.body = polyCollider(pts, { category: hostile })
 	}
 

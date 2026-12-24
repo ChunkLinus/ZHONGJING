@@ -359,10 +359,11 @@ class PauseMenuBGMVolume extends PauseMenuVolumeToggle
 
 	refresh()
 	{
-		const text = Sphere.audioEnabled() ? Math.round(audioHandler.getBgmVolume() * 100) + "%" : "---"
-		this.varCount.setText(text)
-		this.canVariableDecrease = audioHandler.getBgmVolume() > 0 ? true : false
-		this.canVariableIncrease = audioHandler.getBgmVolume() < 1 ? true : false
+		const audioOk = Sphere.audioEnabled()
+		const volume = Math.round(audioHandler.getBgmVolume() * 100)
+		this.varCount.setText(audioOk ? volume + "%" : "---")
+		this.canVariableDecrease = audioOk && volume > 0
+		this.canVariableIncrease = audioOk && volume < 100
 		super.refresh()
 	}
 
@@ -371,7 +372,8 @@ class PauseMenuBGMVolume extends PauseMenuVolumeToggle
 		if ((increment > 0 && this.canVariableIncrease) || (increment < 0 && this.canVariableDecrease))
 		{
 			audioHandler.playAudioHookUI("main_menu_options_change_value")
-			audioHandler.setBgmVolume(audioHandler.getBgmVolume() + increment * .1)
+			const nextVol = Math.max(0, Math.min(1, Math.round((audioHandler.getBgmVolume() + increment * .1) * 10) / 10))
+			audioHandler.setBgmVolume(nextVol)
 			save.bgmVolume = audioHandler.getBgmVolume()
 			saveGame()
 			this.refresh()
@@ -389,10 +391,11 @@ class PauseMenuSFXVolume extends PauseMenuVolumeToggle
 
 	refresh()
 	{
-		let volume = Math.round(audioHandler.getSfxVolume() * 100)
-		this.varCount.setText(Sphere.audioEnabled() ? volume + "%" : "---")
-		this.canVariableDecrease = volume > 0 ? true : false
-		this.canVariableIncrease = volume < 100 ? true : false
+		const audioOk = Sphere.audioEnabled()
+		const volume = Math.round(audioHandler.getSfxVolume() * 100)
+		this.varCount.setText(audioOk ? volume + "%" : "---")
+		this.canVariableDecrease = audioOk && volume > 0
+		this.canVariableIncrease = audioOk && volume < 100
 		super.refresh()
 	}
 
@@ -401,7 +404,8 @@ class PauseMenuSFXVolume extends PauseMenuVolumeToggle
 		if ((increment > 0 && this.canVariableIncrease) || (increment < 0 && this.canVariableDecrease))
 		{
 			audioHandler.playAudioHookUI("main_menu_options_change_value")
-			audioHandler.setSfxVolume(audioHandler.getSfxVolume() + increment * .1)
+			const nextVol = Math.max(0, Math.min(1, Math.round((audioHandler.getSfxVolume() + increment * .1) * 10) / 10))
+			audioHandler.setSfxVolume(nextVol)
 			save.sfxVolume = audioHandler.getSfxVolume()
 			saveGame()
 			this.refresh()

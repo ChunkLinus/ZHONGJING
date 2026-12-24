@@ -1,5 +1,6 @@
 import { Random, Matter } from 'sphere-runtime'
 import { Enemy } from '../enemies/enemy.js'
+import { calcBossHealth, getBossSpawnPosition } from './bossUtilities.js'
 
 export class Cypher extends Enemy
 {
@@ -22,11 +23,13 @@ export class Cypher extends Enemy
 	reset()
 	{
 		// Superclass reset.
-		super.reset()
+		super.reset(0, true, false)
 		
 		// Set boss to self.
 		boss = this
-		this.setHealth(Math.max(5000, Math.ceil((totalDamage * 150000) / timeElapsed)))
+		Matter.Body.setPosition(this.body, getBossSpawnPosition())
+		this.speed = scalePix(3.5)
+		this.setHealth(calcBossHealth(5000, 150000))
 		this.threshold = this.health / 6
 		this.currentThreshold = 6
 		this.range = scalePix(370)

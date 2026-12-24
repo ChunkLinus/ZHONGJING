@@ -126,7 +126,7 @@ export class Button extends Node
 	pressMouseLeftStart() {}
 	pressMouseLeftEnd() {}
 
-	// TODO: Right mouse button events. Not required for Glyphica.
+	// Right mouse button events (unused).
 	// pressMouseRightStart() {}
 	// pressMouseRightEnd() {}
 
@@ -142,7 +142,7 @@ export class Button extends Node
 	pressShoulderTriggerLeftStart() {}
 	pressShoulderTriggerRightStart() {}
 
-	// TODO: Button press end events. Not required for Glyphica.
+	// Button press end events (unused).
 	// pressButtonTopEnd() {}
 	// pressButtonBottomEnd() {}
 	// pressButtonLeftEnd() {}

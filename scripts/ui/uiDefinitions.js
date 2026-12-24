@@ -10,7 +10,6 @@ import { WeaponDetail } from './weaponDetails.js'
 import { LevelUpPrompt } from './levelUpPrompt.js'
 import { EvolutionComplete } from './evolutionComplete.js'
 import { ButtonHints } from './buttonHints.js'
-import { SteamRequests } from './steamRequests.js'
 import { AnnouncerNode } from './announcerNode.js'
 import { StatsScreen } from './statsScreen.js'
 import { MainMenu } from './mainMenu.js'
@@ -19,7 +18,6 @@ import { LanguageSelect } from './languageSelect.js'
 import { AudioThemeSelect } from './audioThemeSelect.js'
 import { VisualThemeSelect } from './visualThemeSelect.js'
 import { DoublePinyinSelect } from './doublePinyinSelect.js'
-import { SteamWorkshop } from './steamWorkshop.js'
 
 export const UIDef = {
 
@@ -45,10 +43,6 @@ export const UIDef = {
 			.setChildOf(base.mainMenuNode)
 
 		base.main_menu = new MainMenu()
-			.setChildOf(base.mainMenuNode)
-			.hide()
-
-		base.confirmPopUp = new ConfirmPopUp()
 			.setChildOf(base.mainMenuNode)
 			.hide()
 
@@ -159,19 +153,7 @@ export const UIDef = {
 			.setChildOf(base.node)
 			.hide()
 
-		// ==============
-		// STEAM REQUESTS
-		// ==============
-
-		base.steamRequests = new SteamRequests()
-			.setChildOf(base.mainMenuNode)
-			.hide()
-
-		// ==============
-		// STEAM WORKSHOP
-		// ==============
-
-		base.steamWorkshop = new SteamWorkshop()
+		base.confirmPopUp = new ConfirmPopUp()
 			.setChildOf(base.node)
 			.hide()
 	}

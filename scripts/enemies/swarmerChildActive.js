@@ -11,6 +11,7 @@ export class SwarmerChildActive extends Enemy
 
 		// Define constants.
 		this.speed = scalePix(1)
+		this.rotationSpeed = 0.13
 		this.damage = 20
 	}
 
@@ -20,6 +21,7 @@ export class SwarmerChildActive extends Enemy
 		super.reset(0, true, false)
 
 		// Set vars.
+		this.speed = scalePix(1)
 		Matter.Body.setPosition(this.body, {x: x, y: y})
 		this.rotation = rotation
 		this.velocity = velocity
@@ -47,7 +49,7 @@ export class SwarmerChildActive extends Enemy
 				Math.cos(this.rotation),
 				Math.sin(this.rotation)
 			),
-			currentSpeed * this.isSlowed() ? .5 : 1
+			currentSpeed * (this.isSlowed() ? .5 : 1)
 		)
 
 		// Detect collisions.
@@ -57,7 +59,6 @@ export class SwarmerChildActive extends Enemy
 			// Grab the first and ignore the rest
 			const collision = collisions[0]
 			let otherId = String(collision.bodyA.id == this.body.id ? collision.bodyB.id : collision.bodyA.id)
-			this.recordBreach()
 			friendlies[otherId].getHit(this.damage)
 			factory.spawn(Impact, this.body.position.x, this.body.position.y);
 			[...allWeapons, currentTurret].forEach(weap => weap.onEnemyDestroyed(this, null, false))

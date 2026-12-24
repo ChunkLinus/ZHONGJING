@@ -1,8 +1,8 @@
 version=2
 api=3
-name=Glyphica
-author=AliasBLACK
+name=ZHONGJING
+author=ZHONGJING
 description=
-saveID=aliasblack.glyphica
+saveID=zhongjing
 resolution=1024x576
 main=scripts/core/main.js

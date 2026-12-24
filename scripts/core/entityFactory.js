@@ -67,6 +67,10 @@ export class EntityTask extends Task
 		{
 			runner.on_update()
 		}
+		if (typeof global.resolveEnemyWordRepulsion === 'function' && global.currentScreen === global.game && (typeof isPaused !== 'function' || !isPaused()))
+		{
+			global.resolveEnemyWordRepulsion()
+		}
 	}
 
 	on_render() {

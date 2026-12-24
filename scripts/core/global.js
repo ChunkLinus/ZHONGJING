@@ -23,7 +23,7 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	// Settings
 	global.isOozaru = Sphere.Engine.split(" ")[0] == "neoSphere" ? false : true
 	global.steamEnabled = false
-	global.wpmSimulator = 0  //模拟打字速度
+	global.wpmSimulator = 0 //模拟打字速度
 	global.missionMode = true
 	global.visualTheme = "theme_light_mode"
 	global.spacesAndPunctuation = false
@@ -33,7 +33,7 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	global.limitDamageNumbers = false
 	global.allowDoublePinyin = false
 	global.contrast = 0
-	global.avoidOverlap = false
+	global.avoidOverlap = true
 	global.demo = false
 	global.enemyWordRegen = true
 	global.possibleExtraButtons = [12, 13]
@@ -41,14 +41,11 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	global.missionCountdown = 14400 // In frames.
 	global.outOfLoot = false
 	global.IMEActiveWarningTrigger = false
-
-	// --- 【仲景模拟器：F1级火控配置中枢】 ---
-	global.spawnConfig = {
-		baseInterval: 60,       // 基准冷却（帧）。60帧 = 1秒1只
-		globalMultiplier: 1.0,  // 全局倍率总阀。默认 1.0 标准速率，支持 UI 滑块实时调控
-		maxConcurrent: 50       // 同屏物理绝对上限，防止内存溢出
-	};
-	global.pinyinAssistMode = "assist"; // "assist" 智能助记 / "exam" 纯闭卷模式
+	global.immortal = false
+	global.autoLevel = false
+	global.autoLoot = false
+	global.spawnerDebug = false
+	global.revealHiddenChars = false
 
 	// Enums.
 	
@@ -97,16 +94,11 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	global.named = {}
 	global.sprites = {}
 
-	// Announcement counter.
-	global.latestAnnouncement = 2
-	global.latestAnnouncementLink = "https://store.steampowered.com/news/app/2400160/view/4547038620970842351"
-
 	// Global variables
 	global.lightningRenderer = null
 	global.lightningDrawer = null
 	global.currentUILanguage = "english"
 	global.currentGameLanguage = "english"
-	global.currentDifficulty = 1
 	global.isUIEastAsian = false
 	global.isGameEastAsian = false
 	global.hasSecondaryText = false
@@ -159,31 +151,6 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	global.totalDamage = 0
 	global.coinsEarned = 0
 
-	// 错题本统计：记录本局所有的失误条文与突防条文
-	global.sessionMistakes = new Map()
-	global.recordSessionMistake = function(obj, type = "mistype") {
-		if (!obj || !obj.word) return
-		let originalText = obj.shanghanOriginal || ("{" + obj.word + "}")
-		let record = global.sessionMistakes.get(originalText)
-		if (!record) {
-			record = {
-				original: originalText,
-				word: obj.word,
-				question: obj.shanghanQuestion || "",
-				mistypes: 0,
-				breaches: 0,
-				lastTime: Date.now()
-			}
-			global.sessionMistakes.set(originalText, record)
-		}
-		if (type === "mistype") {
-			record.mistypes++
-		} else if (type === "breach") {
-			record.breaches++
-		}
-		record.lastTime = Date.now()
-	}
-
 	// Global upgrades.
 	global.serializedLoot = {}
 	global.serializedUpgrades = []
@@ -198,12 +165,6 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	global.doubleDamageDurationBonus = 0
 	global.powerup_freeze = false
 	global.activeAugments = {}
-
-	// Steam stats.
-	global.steamStats = {
-		lootCollected: 0,
-		wordsTyped: 0
-	}
 
 	// Official languages.
 	global.officialLanguages = [
@@ -444,20 +405,6 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 		charactersCompleted = 0
 		totalMistypes = 0
 		perfectInputRecord = 0
-		sessionMistakes = new Map()
-
-		// Show Rich Presence Steam Friends.
-		if (steamEnabled)
-		{
-			ISteamFriends.SetRichPresence("CurrentLevel", currentLevel.toString())
-			if (missionMode) ISteamFriends.SetRichPresence("TrialNumber", String(missionTier))
-			if (omenLevel > 0)
-			{
-				ISteamFriends.SetRichPresence("OmenLevel", romanize(omenLevel))
-				ISteamFriends.SetRichPresence("steam_display", missionMode ? "#Mode_Trials_Omen" : "#Mode_Endless_Omen")
-			}
-			else ISteamFriends.SetRichPresence("steam_display", missionMode ? "#Mode_Trials" : "#Mode_Endless")
-		}
 
 		// Change UI.
 		ui.hud.show()
@@ -581,7 +528,6 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 		perfectInputRecord = 0
 		totalDamage = 0
 		coinsEarned = 0
-		sessionMistakes = new Map()
 
 		// Change UI.
 		ui.hud.show()
@@ -730,10 +676,6 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	{
 		// Clear all weapons.
 		clearAllCollections()
-
-		// Hide Rich Presence Steam Friends.
-		if (steamEnabled)
-			ISteamFriends.SetRichPresence("steam_display", "")
 
 		// Save game.
 		saveGame()
@@ -906,7 +848,7 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	{
 		// 【极简动态寻址与记忆回落】
 		if (!global.moduleDatabase || !global.moduleDatabase[lang]) {
-			let available = Object.keys(global.moduleDatabase || {});
+			let available = (global.availableModules || []).map(module => module.lang);
 			lang = available.length > 0 ? available[0] : "english"; 
 		}
 
@@ -968,11 +910,10 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 		 // No leveling up in typing mode.
 		if (omenLevel < -1) return
 
-		if (currentExperience + exp < expToNextLevel)
-			currentExperience += exp
-		else
+		currentExperience += Math.round(exp)
+		while (currentExperience >= expToNextLevel)
 		{
-			currentExperience = exp - (expToNextLevel - currentExperience)
+			currentExperience -= expToNextLevel
 			expToNextLevel += 60
 			factory.spawn(LevelUpDots, {x: screenCenter.x, y: Surface.Screen.height * .3}).endPromise
 				.then(() => {
@@ -1020,14 +961,7 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 
 		// Update HUD Level.
 		let lvlText = ui.hud.top.hud_level
-		lvlText.setText(localize("level", levelNumberText()) + " " + dpsRanking[0][0])
-
-		// Update steam rich presence (if on Steam)
-		if (steamEnabled)
-		{
-			ISteamFriends.SetRichPresence("CurrentLevel", currentLevel.toString())
-			ISteamFriends.SetRichPresence("ClassName", dpsRanking[0][0])
-		}
+		lvlText.setText(`${localize("level", levelNumberText())} ${dpsRanking[0][0]}`)
 
 		// Auto-level.
 		if (!isOozaru && autoLevel)
@@ -1379,11 +1313,6 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 			x: Surface.Screen.width / 2,
 			y: Surface.Screen.height / 2
 		}
-		// Position middle of screen.
-		global.screenCenter = {
-			x: Surface.Screen.width / 2,
-			y: Surface.Screen.height / 2
-		}
 		// Screen bounds.
 		global.screenBounds = Matter.Bounds.create([
 			{'x': 0, 'y': 0},
@@ -1455,11 +1384,12 @@ import { isRussian, isUkrainian } from '../data/cyrillicQwertyConversion.js'
 	// Get localized trigger letters.
 	global.getTriggerLetters = function(key)
 	{
-		return currentGameLanguage in triggerLetters &&
-			key in triggerLetters[currentGameLanguage] &&
-			triggerLetters[currentGameLanguage][key].length > 0 
+		const triggerLang = isGameSimplifiedChinese ? "schinese" : isGameTraditionalChinese ? "tchinese" : currentGameLanguage
+		return triggerLang in triggerLetters &&
+			key in triggerLetters[triggerLang] &&
+			triggerLetters[triggerLang][key].length > 0 
 			?
-				triggerLetters[currentGameLanguage][key] :
+				triggerLetters[triggerLang][key] :
 				triggerLetters.english[key]
 	}
 

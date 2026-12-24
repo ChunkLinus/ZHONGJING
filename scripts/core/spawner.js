@@ -1,5 +1,10 @@
 import { Task, Random } from 'sphere-runtime'
 
+// Maximum concurrent regular hostiles to prevent screen overflow.
+const MAX_CONCURRENT_HOSTILES = 25
+const BASE_SPAWN_COOLDOWN_FRAMES = 150
+const MAX_SPAWN_COOLDOWN_FRAMES = 300
+
 // Enemies
 import {
 	Drone, Drone2, Drone3, Drone4, Drone5, Drone6, Drone7,
@@ -38,7 +43,6 @@ export class Spawner extends Task
 		super()
 
 		// Timekeeping vars.
-		this.maxCooldown = 280
 		this.currentCooldown = 0
 		this.eliteCooldown = 0
 		this.lastFiveCooldowns = Array(5).fill(0)
@@ -241,7 +245,7 @@ export class Spawner extends Task
 			]
 		}
 
-		// Class hierachy breakdown for wiki generation.
+		// Enemy class hierarchy breakdown.
 		this.classHierachy = [
 			[Drone, Drone2, Drone3, Drone4, Drone5, Drone6, Drone7],
 			[ShieldDrone, ShieldDrone2, ShieldDrone3, ShieldDrone4, ShieldDrone5],
@@ -293,13 +297,10 @@ export class Spawner extends Task
 
 		// Spawn enemies.
 		this.currentFrame = Math.ceil(timeElapsed * .06)
-		
-		// 【仲景模拟器：线性高压暴兵总线】
-		// 废除打字冻结与错字惩罚，严格遵循冷却时间强制刷怪
-		if (this.currentFrame - this.lastSpawn > this.currentCooldown) {
-			this.randomSpawn();
-		}
-		
+
+		if (this.currentFrame - this.lastSpawn >= this.currentCooldown)
+			this.randomSpawn()
+
 		// If Trial mode..
 		if (missionMode)
 		{
@@ -314,7 +315,7 @@ export class Spawner extends Task
 						startLane = Math.round(numLanes * .4)
 						endLane = Math.round(numLanes * .7)
 						break
-					
+
 					case "Poet":
 						startLane = 0
 						endLane = Math.round(numLanes * .1)
@@ -383,10 +384,8 @@ export class Spawner extends Task
 				omenFactor = .1
 		}
 		let increment = .0045 * omenFactor * timeFactor
-		
-		// 【伤寒论核心干预：粉碎底层容量枷锁】
-		// 将原本的容量返回值强行放大 10 倍（甚至 20 倍）
-		return Math.floor(30 + increment) * 10; 
+
+		return Math.floor(30 + increment)
 	}
 
 	getSpecialsBudget(timeFactor)
@@ -413,96 +412,89 @@ export class Spawner extends Task
 		return Math.floor(increment)
 	}
 
-	randomSpawn()
+	canSpawn(count = 1)
 	{
-		// If freeze is not active.
-		if (!powerup_freeze)
-		{
-			// Get total budget.
-			let timeFactor = this.getTimeFactor(this.currentFrame)
-			let threatBudget = this.getThreatBudget(timeFactor)
-			let specialsBudget = this.getSpecialsBudget(timeFactor)
-			let eliteBudget = this.getEliteBudget(timeFactor)
-
-			// Get available budget.
-			let currentThreatBudget = threatBudget - this.existingThreat
-			let currentSpecials = hostilesArray.reduce((total, current) => total += current.constructor.isSpecial ? current.constructor.isSpecial() : 0, 0)
-			let currentElite = hostilesArray.reduce((total, current) => total += current.constructor.isElite ? current.constructor.isElite() : 0, 0)
-
-			// If we can still spawn enemies.
-			if (currentThreatBudget > 0)
-			{
-				// If typist mode, just spawn Drone.
-				if (omenLevel < -1)
-				{
-					if (currentThreatBudget > 2)
-					{
-						this.existingThreat += 2
-						factory.spawn(Drone, 2)
-					}
-				}
-
-				// Else, in any other mode...
-				else
-				{
-					// Find eligible enemies to spawn.
-					let timeBracket = Object.keys(this.threatTable).find(key => timeFactor <= key * 3600)
-					let eliteCooldownOver = this.currentFrame - this.lastEliteSpawn > this.eliteCooldown
-					let randomPool = this.threatTable[timeBracket].filter((set) => {
-						return set[0] <= threatBudget
-							&& !(set[2].isElite() && (currentElite >= eliteBudget || !eliteCooldownOver))
-							&& !(set[2].isSpecial() && currentSpecials >= specialsBudget)
-					})
-
-					// If any are found.
-					if (randomPool.length > 0)
-					{
-						// Roll the dice.
-						let totalWeight = randomPool.reduce((total, current) => total += current[1], 0)
-						let weightedRandom = Random.discrete(0, totalWeight)
-
-						// Spawn the lucky enemy.
-						let enemyToSpawn = randomPool.find((set) => {
-							weightedRandom -= set[1]
-							return weightedRandom <= 0
-						})
-						this.existingThreat += enemyToSpawn[0]
-						factory.spawn(enemyToSpawn[2], enemyToSpawn[0])
-						
-						// Set elite cooldown.
-						if (enemyToSpawn[2].isElite())
-						{
-							this.lastEliteSpawn = this.currentFrame
-							this.eliteCooldown = 800 + (++currentElite / eliteBudget * 800)
-						}
-					}
-				}
-			}
-			
-			// 【仲景模拟器：极简容量监控与冷却派发】
-			this.lastSpawn = this.currentFrame;
-			
-			// 检查同屏物理上限
-			if (hostilesArray.length < (global.spawnConfig.maxConcurrent || 50)) {
-				// 正常派发：基准时间 * 倍率
-				this.currentCooldown = (global.spawnConfig.baseInterval || 60) * (global.spawnConfig.globalMultiplier || 1.0);
-			} else {
-				// 触及同屏上限，挂起一秒后再进行安检
-				this.currentCooldown = 60; 
-			}
-			
-			this.lastFiveCooldowns.shift()
-			this.lastFiveCooldowns.push(this.currentCooldown / 60)
-		}
-		else this.currentCooldown = powerups.find((powerup) => powerup.constructor.name == "Freeze").node.currentProgress
+		return hostilesArray.length + count <= MAX_CONCURRENT_HOSTILES
 	}
 
-	sineFactor(frame)
+	randomSpawn()
 	{
-		return Math.min (
-			frame > 9000 ? 1.2 :
-			1, .35 * Math.sin((missionMode ? .0009 : .00067) * frame) + .85
+		// Check capacity BEFORE spawning. Blocked time never accumulates a burst.
+		this.lastSpawn = this.currentFrame
+		if (powerup_freeze || !this.canSpawn())
+		{
+			this.currentCooldown = 60
+			return
+		}
+		// Get total budget.
+		let timeFactor = this.getTimeFactor(this.currentFrame)
+		let threatBudget = this.getThreatBudget(timeFactor)
+		let specialsBudget = this.getSpecialsBudget(timeFactor)
+		let eliteBudget = this.getEliteBudget(timeFactor)
+
+		// Get available budget.
+		let currentThreatBudget = threatBudget - this.existingThreat
+		let currentSpecials = hostilesArray.reduce((total, current) => total += current.constructor.isSpecial ? current.constructor.isSpecial() : 0, 0)
+		let currentElite = hostilesArray.reduce((total, current) => total += current.constructor.isElite ? current.constructor.isElite() : 0, 0)
+
+		// If we can still spawn enemies.
+		if (currentThreatBudget > 0)
+		{
+			// If typist mode, just spawn Drone.
+			if (omenLevel < -1)
+			{
+				if (currentThreatBudget >= 2)
+				{
+					this.existingThreat += 2
+					factory.spawn(Drone, 2)
+				}
+			}
+
+			// Else, in any other mode...
+			else
+			{
+				// Find eligible enemies to spawn.
+				let timeBracket = Object.keys(this.threatTable).find(key => timeFactor <= key * 3600)
+				let eliteCooldownOver = this.currentFrame - this.lastEliteSpawn > this.eliteCooldown
+				let randomPool = this.threatTable[timeBracket].filter((set) => {
+					return set[0] <= currentThreatBudget
+						&& this.canSpawn(set[2].getSpawnCount ? set[2].getSpawnCount() : 1)
+						&& !(set[2].isElite() && (currentElite >= eliteBudget || !eliteCooldownOver))
+						&& !(set[2].isSpecial() && currentSpecials >= specialsBudget)
+				})
+
+				// If any are found.
+				if (randomPool.length > 0)
+				{
+					// Roll the dice.
+					let totalWeight = randomPool.reduce((total, current) => total += current[1], 0)
+					let weightedRandom = Random.discrete(0, totalWeight)
+
+					// Spawn the lucky enemy.
+					let enemyToSpawn = randomPool.find((set) => {
+						weightedRandom -= set[1]
+						return weightedRandom <= 0
+					})
+					this.existingThreat += enemyToSpawn[0]
+					factory.spawn(enemyToSpawn[2], enemyToSpawn[0])
+
+					// Set elite cooldown.
+					if (enemyToSpawn[2].isElite())
+					{
+						this.lastEliteSpawn = this.currentFrame
+						this.eliteCooldown = 800 + (++currentElite / eliteBudget * 800)
+					}
+				}
+			}
+		}
+
+		this.currentCooldown = Math.min(
+			MAX_SPAWN_COOLDOWN_FRAMES,
+			BASE_SPAWN_COOLDOWN_FRAMES + hostilesArray.length * 15
 		)
+
+		this.lastFiveCooldowns.shift()
+		this.lastFiveCooldowns.push(this.currentCooldown / 60)
 	}
 
 	removeThreat(enemy)
@@ -556,6 +548,8 @@ export class Spawner extends Task
 			console.log(`"maxSpeed" or "minSpeed" variable missing when trying to spawn ${enemy.constructor.name}.`)
 			return
 		}
+		const minSpeed = Math.min(enemy.minSpeed, enemy.maxSpeed)
+		const maxSpeed = Math.max(enemy.minSpeed, enemy.maxSpeed)
 
 		// If speed range available, proceed to find suitable lane.
 		let distanceFromCenter = distanceBetween({ x: 0, y: 0 }, screenCenter)
@@ -576,10 +570,10 @@ export class Spawner extends Task
 					(maxSpd, e) => Math.min(maxSpd, distanceFromCenter / (e[1] + 40)),
 					Infinity
 				)
-				if (maxPossibleSpeed > enemy.minSpeed)
+				if (maxPossibleSpeed > minSpeed)
 				{
-					speed = enemy.minSpeed + (Math.random() * (Math.min(maxPossibleSpeed, enemy.maxSpeed) - enemy.minSpeed))
-					let angle = 
+					speed = minSpeed + (Math.random() * (Math.min(maxPossibleSpeed, maxSpeed) - minSpeed))
+					let angle =
 						Random.uniform (
 							( startingIndex == 0 ?
 								- Math.PI - minAngle - (laneNumber - startingIndex) * increment :

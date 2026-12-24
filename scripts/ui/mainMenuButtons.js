@@ -42,8 +42,6 @@ export class MainMenuButton extends Button
 		{
 			if (!ui.omenSelect.hidden)
 				ui.omenSelect.panel.cancelButton.takeFocus()
-			else if (!ui.steamWorkshop.hidden)
-				ui.steamWorkshop.panel.cancelButton.takeFocus()
 			else if (!ui.confirmPopUp.hidden)
 				ui.confirmPopUp.panel.cancelButton.takeFocus()
 		}

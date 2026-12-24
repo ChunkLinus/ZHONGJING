@@ -36,7 +36,7 @@ export class LanguageSelect extends Node
 		this.gameOrUI = gameOrUI
 		if (gameOrUI && typeof global.loadExternalDictionary === 'function')
 		{
-			// 【仲景核心：词库免重启热重载】打开题库选择面板时，动态扫描 mods/ 挂载最新文件
+			// 打开章节选择面板时动态热扫描题库目录
 			await global.loadExternalDictionary()
 		}
 		this.populate()
@@ -96,25 +96,19 @@ export class LanguageSelect extends Node
 	{
 		// Set title text.
 		this.panel.titleGroup.setText(
-			localize(
-				this.gameOrUI ?
-				"options_game_language" :
-				"options_UI_language"
-			)
+			this.gameOrUI ? "选择章节" : localize("options_UI_language")
 		)
 
 		// Hide confirm button if not used.
 		if (!this.useConfirmButton)
 			this.panel.confirmButton.hide()
 
-		// --- 【伤寒论核心干预：UI 生成管线劫持】 ---
 		let languageInfo = [];
 		let currentLang = "";
 
 		if (this.gameOrUI) {
-			// 【核心改动】：直接读取侦测到的模块列表，不再硬编码
 			languageInfo = global.availableModules; 
-			currentLang = currentGameLanguage || "shanghan";
+			currentLang = currentGameLanguage || "";
 		} else {
 			// 2. 放行界面语言选项：保留原版的多国语言切换功能
 			const dict = localization;
@@ -142,8 +136,7 @@ export class LanguageSelect extends Node
 				button.show()
 				button.lang = langInfo.lang
 				
-				// 【伤寒论核心：在 UI 生成的绝对安全期，强制挂载中文字体】
-				button.text.setFont(regularEastAsian) 
+				button.text.setFont(regularEastAsian)
 				
 				button.text.setText(langInfo.text || langInfo.lang)
 				button.currentSelected = button.defaultFocus = langInfo.lang == currentLang

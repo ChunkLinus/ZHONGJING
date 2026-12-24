@@ -9,6 +9,7 @@ export class Warder extends Enemy
 	static getName() { return localize("enemy_warder_title") }
 	static getDesc() { return localize("enemy_warder_desc") }
 	static isElite() { return true }
+	static getSpawnCount() { return 2 } // The enemy and its shield collider.
 
 	constructor()
 	{
@@ -30,6 +31,10 @@ export class Warder extends Enemy
 
 	reset(threat)
 	{
+		this.minSpeed = scalePix(.6)
+		this.maxSpeed = scalePix(.85)
+		this.range = scalePix(300)
+
 		// Call superclass reset.
 		super.reset(threat)
 		if (!this.active) return
@@ -41,7 +46,7 @@ export class Warder extends Enemy
 
 		// First destination.
 		let direction = Vector.normalise(Vector.sub(this.body.position, screenCenter))
-		this.destination = calcRandomInboundsDistance(direction, 500, 750)
+		this.destination = calcRandomInboundsDistance(direction, scalePix(500), scalePix(750))
 		this.velocity = Vector.mult(direction, -1 * this.currentSpeed)
 
 		// Set rotation
@@ -56,8 +61,10 @@ export class Warder extends Enemy
 		// Movement.
 		if (!isEqual(this.body.position, this.destination))
 		{
-			if (distanceBetween(this.body.position, this.destination) > this.currentSpeed)
-				Matter.Body.setPosition(this.body, Vector.add(this.body.position, this.velocity))
+			const speed = this.currentSpeed * (this.isSlowed() ? .5 : 1)
+			const velocity = Vector.mult(this.velocity, this.isSlowed() ? .5 : 1)
+			if (distanceBetween(this.body.position, this.destination) > speed)
+				Matter.Body.setPosition(this.body, Vector.add(this.body.position, velocity))
 			else
 				Matter.Body.setPosition(this.body, this.destination)
 		}
@@ -160,7 +167,7 @@ class WarderRotatingShield extends Armor
 	{
 		super()
 		this.rotation = 0
-		this.armorArcAngle = currentDifficulty < 2 ? Math.PI * .65 : Math.PI / 2
+		this.armorArcAngle = Math.PI * .65
 
 		// Create shape for collider.
 		let segments = 6

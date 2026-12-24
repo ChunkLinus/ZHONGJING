@@ -47,6 +47,7 @@ export class AnnouncerNode extends Node
 		this.instructions = new Text()
 			.setFont(regularFontUI())
 			.setWidth("100%")
+			.setEastAsian(isUIEastAsian)
 			.setTextAlign(textAlign.center)
 			.setColor(paleYellow)
 			.setChildOf(this.instructionsBox)

@@ -7,6 +7,7 @@ import { Debris } from "../effects/debris.js"
 import { Impact } from "../effects/impact.js"
 import { getRandomChar } from "../data/cyrillicQwertyConversion.js"
 import { QwertyToZhuyin } from "../data/zhuyin.js"
+import { calcBossHealth } from "./bossUtilities.js"
 
 const angularSpeed = .02
 const distanceFromCenter = 375
@@ -46,7 +47,7 @@ export class Jormungandr extends Enemy
 	{
 		super.reset(0, false)
 		boss = this
-		this.setHealth(Math.max(5000, Math.ceil((totalDamage * 150000) / timeElapsed)))
+		this.setHealth(calcBossHealth(5000, 150000))
 
 		// Declare variables.
 		this.recticles = []
